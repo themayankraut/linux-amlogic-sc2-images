@@ -14,7 +14,23 @@ missing (on WSL2 the registration is lost when the WSL VM stops).
 ## Kernel
 
 Build the kernel from [linux-amlogic-sc2](https://github.com/themayankraut/linux-amlogic-sc2)
-(branch `sc2-v7.3.9`) and put into one directory:
+(branch `sc2-v7.3.9`) with the
+[JMSC200A configuration fragment](https://github.com/themayankraut/linux-amlogic-sc2-patches/blob/main/config/jmsc200a.fragment).
+For Docker bridge networking, check the final `.config` after `olddefconfig`:
+
+```sh
+for option in NF_NAT NF_TABLES NFT_NAT NFT_MASQ NFT_COMPAT NETFILTER_XT_NAT \
+              IP_NF_NAT IP6_NF_NAT BRIDGE_NETFILTER VETH; do
+    grep -Eq "^CONFIG_${option}=[ym]$" .config || { echo "Missing $option"; exit 1; }
+done
+```
+
+Package the kernel and modules from the same build. Use a fresh work
+directory when changing the kernel, even if `kernelrelease` is unchanged.
+The published beta1 ZIP predates this configuration. Disabling Docker's
+firewall rules is not a substitute for NAT when publishing ports.
+
+Put these files into one directory:
 
 | File | What |
 |---|---|

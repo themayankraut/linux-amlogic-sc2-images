@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Document the kernel configuration needed for Docker bridge networking
+  and published ports, with a pre-packaging check for image builders
+  ([#2](https://github.com/themayankraut/linux-amlogic-sc2-images/issues/2)).
+  The beta1 download still contains the original kernel and modules.
+
 ## 0.1.0-beta1 (pre-release)
 
 The `v0.1.0-beta1` tag was corrected from `3df336e` to `cf90b8e`, the commit used to
