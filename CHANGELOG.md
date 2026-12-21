@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta2 (pre-release)
+
+- Fix [#3](https://github.com/themayankraut/linux-amlogic-sc2-images/issues/3):
+  RTL8822ES can start Wi-Fi when the box supplies only runtime firmware.
+  Wake-on-WLAN and scheduled scans are advertised only with the optional
+  image. Thanks to dexapro-on-lexapro for the report and workaround.
+- Rebuild Linux `7.3.9-jmsc200a` and its modules from `d1b216ba34a6`
+  plus the RTL8822E fix (source tree `07957905b3607544f42ed279a12174bbd1a657f6`)
+  with [board config 0573211](https://github.com/themayankraut/linux-amlogic-sc2-patches/commit/0573211d16e4b1722797ac9e4209a98e430bd7f6).
+  Enables Docker bridge networking, NAT and port publishing. Docker is
+  not preinstalled.
+- On a development JMSC200A, Docker 26.1.5 with iptables-nft reached
+  the internet from a container and served HTTP to a PC through a
+  published port. This was a kernel test, not a full beta2 installation.
+- Wi-Fi and Bluetooth disconnect reports remain under investigation.
+  OpenAI assisted with the driver change, testing and release preparation.
 
 - Document the kernel configuration needed for Docker bridge networking
   and published ports, with a pre-packaging check for image builders

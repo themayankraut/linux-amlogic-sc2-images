@@ -44,7 +44,7 @@ Verify the download in that folder (replace the version below for other releases
 **Windows PowerShell**
 
 ```powershell
-$zip = 'jmsc200a-linux-0.1.0-beta1.zip'
+$zip = 'jmsc200a-linux-0.1.0-beta2.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'ZIP checksum mismatch' }
 ```
@@ -52,7 +52,7 @@ if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'ZIP check
 **Linux**
 
 ```sh
-sha256sum -c jmsc200a-linux-0.1.0-beta1.zip.sha256
+sha256sum -c jmsc200a-linux-0.1.0-beta2.zip.sha256
 ```
 
 Stop if verification fails. Unpack the **whole** ZIP into a short path, e.g. `C:\jmsc200a`

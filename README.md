@@ -23,18 +23,18 @@ Not affiliated with, endorsed by or supported by Jio, Amlogic, Realtek or the De
 "Debian" is a registered trademark of Software in the Public Interest, Inc.; this is an unofficial,
 Debian-based system.
 
-**[0.1.0-beta1 pre-release](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/tag/v0.1.0-beta1)** is available for testing.
+**[0.1.0-beta2 pre-release](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/tag/v0.1.0-beta2)** adds kernel support for Docker networking and fixes Wi-Fi startup on boxes without Wake-on-WLAN firmware.
 See the [test log](CHANGELOG.md#test-log) for hardware coverage and outstanding checks.
 
 ## Where do I get Debian?
 
 **Debian 13 (trixie) ARM64 is included in the installer ZIP.** Download both files:
 
-- [Installer ZIP (283 MB)](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta1/jmsc200a-linux-0.1.0-beta1.zip)
-- [SHA-256 checksum](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta1/jmsc200a-linux-0.1.0-beta1.zip.sha256)
+- [Installer ZIP](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta2/jmsc200a-linux-0.1.0-beta2.zip)
+- [SHA-256 checksum](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta2/jmsc200a-linux-0.1.0-beta2.zip.sha256)
 
 GitHub's **Code → Download ZIP** and **Source code** archives contain build sources only.
-The [beta1 source tag](https://github.com/themayankraut/linux-amlogic-sc2-images/tree/v0.1.0-beta1)
+The [beta2 source tag](https://github.com/themayankraut/linux-amlogic-sc2-images/tree/v0.1.0-beta2)
 matches the installer source and guides bundled in the ZIP.
 
 The installer takes the Debian system from `images/rescue.img` and unpacks it onto

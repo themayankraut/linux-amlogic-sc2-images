@@ -25,8 +25,12 @@ stage 1 the installer:
 - stores them on the box only (on `cache`, from where the first start of Linux installs them).
 
 The files never leave your box: they are not copied to the PC and not stored in the backup. If a file
-is missing, the installation continues and says so; Wi-Fi or Bluetooth then stay off and everything
-else works (use Ethernet).
+required for a radio is missing, the installation continues. Use Ethernet if Wi-Fi is unavailable.
+
+Starting with beta2, `rtw8822e_fw.bin` is sufficient for normal Wi-Fi.
+If `rtw8822e_wow_fw.bin` is absent, the driver disables Wake-on-WLAN
+and scheduled scans. Ordinary scans and connections remain available.
+Do not copy or rename the runtime image to replace the optional image.
 
 Different Android firmware versions carry different firmware versions (seen: v1.10 on Android
 24.2.15). The driver works with the versions seen so far.
