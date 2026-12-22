@@ -54,7 +54,14 @@ stage-2 payload, `rescue.img` and finally `OUT_DIR/jmsc200a-linux-VERSION.zip` w
 The main Debian filesystem is stored inside `images/rescue.img` at
 `/debian/var/lib/jmsc200a/payload/main-rootfs.tar.gz`, alongside the kernel modules.
 The mainline initramfs unpacks it into the `@` btrfs subvolume on first installation.
-The two release assets are the generated ZIP and its matching `.zip.sha256` file.
+It also writes `OUT_DIR/jmsc200a-linux-update-VERSION.tar.gz` and its `.sha256`
+(`build/build-update.sh`): the same `boot-ml.img` and modules tar plus `update.sh`, for boxes
+that are already installed (see UPDATES.md). Publish all four files as release assets.
+
+Each release must have its own kernel release string (`make kernelrelease`). An installed box
+keeps the previous kernel's modules for the fallback and recovery path, so the new modules are
+installed beside them under their own name. `update.sh` refuses a bundle whose release string
+is already running. Use a new `LOCALVERSION` suffix when a release reuses the same stable kernel.
 The ZIP includes the offline guides. Never package an extracted test folder or device backups.
 
 `REUSE_ROOTFS=1` refreshes project scripts, tools, systemd units and login banners in

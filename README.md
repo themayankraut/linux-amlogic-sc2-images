@@ -33,6 +33,10 @@ See the [test log](CHANGELOG.md#test-log) for hardware coverage and outstanding 
 - [Installer ZIP](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta2/jmsc200a-linux-0.1.0-beta2.zip)
 - [SHA-256 checksum](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta2/jmsc200a-linux-0.1.0-beta2.zip.sha256)
 
+**Already running beta1?** You don't need to reinstall. Follow
+[Upgrading an installed box](docs/UPDATES.md#upgrading-an-installed-box-to-a-new-release) to
+install the new kernel with the update bundle.
+
 GitHub's **Code → Download ZIP** and **Source code** archives contain build sources only.
 The [beta2 source tag](https://github.com/themayankraut/linux-amlogic-sc2-images/tree/v0.1.0-beta2)
 matches the installer source and guides bundled in the ZIP.

@@ -147,4 +147,7 @@ rm -f "$OUT/$NAME.zip"
 ( cd "$W" && zip -q -r -9 "$OUT/$NAME.zip" "$NAME" )
 ( cd "$OUT" && sha256sum "$NAME.zip" > "$NAME.zip.sha256" )
 ls -l "$OUT/$NAME.zip"; cat "$OUT/$NAME.zip.sha256"
+
+log "kernel update bundle for installed systems"
+bash "$REPO/build/build-update.sh" "$VER" "$K" "$W/boot-ml.img" "$OUT"
 log DONE

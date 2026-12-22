@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Upgrade installed boxes without reinstalling: `jmsc200a-update` and a
+  `jmsc200a-linux-update-VERSION.tar.gz` bundle with the kernel and its
+  modules. The new modules are installed beside the current ones, and
+  the kernel goes through the existing trial and automatic fallback.
+  Guide: [docs/UPDATES.md](docs/UPDATES.md#upgrading-an-installed-box-to-a-new-release).
+- The beta2 update bundle is published separately for beta1 boxes. It
+  contains the same kernel and modules as the beta2 ZIP. On the build
+  host, the update script passed its error checks and a full run in a
+  copy of the beta1 system; it has not yet been run on a JMSC200A.
+  Claude (Anthropic) assisted with the update tool and guide.
+
 ## 0.1.0-beta2 (pre-release)
 
 - Fix [#3](https://github.com/themayankraut/linux-amlogic-sc2-images/issues/3):

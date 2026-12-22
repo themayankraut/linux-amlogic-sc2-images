@@ -32,7 +32,7 @@ done
 
 # main system
 printf '%s\n\n' 'Log in with the username and password chosen during installation.' >> "$M/etc/issue"
-for s in boot-ok snapshot; do
+for s in boot-ok snapshot update; do
 	install -m 755 "$REPO/rootfs/jmsc200a-$s.sh" "$M/usr/local/sbin/jmsc200a-$s"
 done
 install -m 644 "$REPO/rootfs/jmsc200a-boot-ok.service" "$M/$U/jmsc200a-boot-ok.service"
