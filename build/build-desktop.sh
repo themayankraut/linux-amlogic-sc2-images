@@ -123,13 +123,17 @@ crlf "$DD/gtk-settings.ini" "$S/gtk-3.0/settings.ini"
 crlf "$DD/gtk-settings.ini" "$S/gtk-4.0/settings.ini"
 crlf "$MD/mpv.conf" "$S/mpv/mpv.conf"
 crlf "$MD/kodi-guisettings.xml" "$M/etc/skel/.kodi/userdata/guisettings.xml"
-# panel: taller, larger icons (from LXQt's default panel layout)
-if [ -f "$M/etc/xdg/lxqt/panel.conf" ]; then
-	sed -e 's/^panelSize=.*/panelSize=48/' -e 's/^iconSize=.*/iconSize=32/' \
-		"$M/etc/xdg/lxqt/panel.conf" > "$S/lxqt/panel.conf"
-	grep -q '^panelSize=' "$S/lxqt/panel.conf" ||
-		sed -i '/^\[panel1\]/a panelSize=48\niconSize=32' "$S/lxqt/panel.conf"
-fi
+# panel: taller, larger icons (from LXQt's default panel layout; Debian's LXQt 2.1
+# ships it as /usr/share/lxqt/panel.conf, older packages as /etc/xdg/lxqt/panel.conf)
+PANEL=""
+for p in "$M/etc/xdg/lxqt/panel.conf" "$M/usr/share/lxqt/panel.conf"; do
+	[ -f "$p" ] && { PANEL=$p; break; }
+done
+[ -n "$PANEL" ] || die "no LXQt default panel.conf (/etc/xdg/lxqt or /usr/share/lxqt)"
+sed -e 's/^panelSize=.*/panelSize=48/' -e 's/^iconSize=.*/iconSize=32/' "$PANEL" > "$S/lxqt/panel.conf"
+grep -q '^panelSize=' "$S/lxqt/panel.conf" ||
+	sed -i '/^\[panel1\]/a panelSize=48\niconSize=32' "$S/lxqt/panel.conf"
+grep -q '^panelSize=48' "$S/lxqt/panel.conf" || die "panel.conf: panelSize not set"
 
 log "clean up"
 rm -f "$M/usr/sbin/policy-rc.d" "$M"/etc/ssh/ssh_host_*
