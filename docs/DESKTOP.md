@@ -12,7 +12,10 @@ The Desktop image is the same release as the server image (kernel, installer, re
 updates) with a desktop in the installed Linux system:
 
 - LXQt on Wayland (labwc), dark theme, large text and pointer for a TV; the screen never blanks
-  by itself.
+  by itself (to turn the picture off after 30 minutes without input:
+  `sudo apt install swayidle`, then add
+  `swayidle -w timeout 1800 "wlopm --off \*" resume "wlopm --on \*" >/dev/null 2>&1 &`
+  to `~/.config/labwc/autostart`; videos playing keep it on).
 - The box logs in automatically at every start. After logging out, the login screen offers
   "LXQt (Wayland)" or "Kodi". No automatic login: `sudo touch /etc/jmsc200a/no-autologin`.
 - Kodi, Firefox, mpv, Showtime ("Video Player"), PipeWire with Bluetooth headphones (LDAC,
@@ -21,6 +24,43 @@ updates) with a desktop in the installed Linux system:
 - The front LED and the reset pinhole behave as in the server image.
 
 Video formats, players and checks: `/usr/local/share/doc/jmsc200a/MEDIA.txt` on the box.
+
+## First steps on the TV
+
+- **Wi-Fi:** the network icon at the bottom right of the panel (nm-tray). **Bluetooth:** the
+  Bluetooth icon next to it (Blueman): pair headphones, keyboards and remotes there.
+- **Time zone:** the box starts in UTC. Set yours once, e.g. `sudo timedatectl set-timezone Asia/Kolkata`
+  (list: `timedatectl list-timezones`); the panel clock follows after logging in again.
+- **Keyboard layout:** US by default. Change `XKB_DEFAULT_LAYOUT=us` in `~/.config/labwc/environment`
+  (e.g. `gb`, `de`, `in`) and log out and in again; LXQt's own keyboard settings do not apply to labwc.
+- **Picture cut off at the edges:** set the TV's picture size to "Just Scan", "Screen Fit" or
+  "1:1 pixel" for this HDMI input (TVs zoom in a little by default).
+- **Screen size and resolution:** *Display settings* (wdisplays) changes the resolution and the
+  scale at once, but only until you log out. To keep a setting, write it into
+  `~/.config/kanshi/config`, for example for a 4K TV shown at 1080p:
+
+  ```
+  profile {
+    output HDMI-A-1 mode 1920x1080@60Hz scale 1
+  }
+  ```
+
+  (`wlr-randr` lists the outputs and modes; the file is read at every login.)
+- **Default programs:** pictures open in LXImage, videos and music in mpv, web pages and PDFs in
+  Firefox. Change them in the file manager: right click > *Open With...* > *Set selected application
+  as default*.
+- **Suspend** is not offered (the box has no tested way to wake up again); use Shut Down.
+
+## Kodi
+
+Start Kodi from the menu (*Sound & Video* > *Kodi*): the desktop closes (save your work first) and
+Kodi takes over the TV. *Power* > *Exit* in Kodi brings the desktop back, without logging in. Kodi
+can also be chosen on the login screen after logging out (F3 picks the session). Without automatic
+login (`/etc/jmsc200a/no-autologin`) the menu entry does nothing and leaving Kodi shows the login
+screen.
+
+Kodi plays its sound straight to HDMI (needed for receiver passthrough), so Bluetooth headphones
+are not available inside Kodi; use mpv or Firefox for them.
 
 ## Video players
 
@@ -68,6 +108,9 @@ sudo jmsc200a-browser firefox-sandbox off    # hardware video (default)
 ```
 
 Log out and in again after a change.
+
+Check that Firefox decodes in hardware: open `about:support` and look at *Media* >
+*Codec Support* (the "Hardware Decoding" column) while a video plays.
 
 ## Optional extras (each asks before installing anything)
 

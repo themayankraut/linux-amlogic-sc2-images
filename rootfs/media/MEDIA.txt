@@ -33,7 +33,8 @@ Three ways reach the decoder:
      jmsc200a-browser firefox-sandbox status
    Log out and in again after a change.
 
-3. Kodi (session "Kodi" at the login screen): its own FFmpeg with the V4L2
+3. Kodi (menu Sound & Video > Kodi, or session "Kodi" at the login screen;
+   Power > Exit returns to the desktop): its own FFmpeg with the V4L2
    request hwaccel shows decoded frames directly on a video plane.
    Settings > Player > Videos: "Allow using DRM PRIME decoder" (on),
    "PRIME render method": Direct to plane.
@@ -46,7 +47,7 @@ Bluetooth audio
 ---------------
 PipeWire with LDAC, aptX, aptX HD, LC3, Opus, SBC-XQ and SBC. Pair with the
 desktop's Bluetooth applet or "bluetoothctl"; the codec in use:
-     wpctl status ; pactl list cards | grep -i codec
+     wpctl status ; wpctl inspect @DEFAULT_AUDIO_SINK@ | grep codec
 LDAC runs in adaptive mode (Wi-Fi and Bluetooth share one radio).
 AAC (e.g. for AirPods) is not included: its encoder library (Fraunhofer FDK
 AAC) is non-free. Optional, after reading its license:
