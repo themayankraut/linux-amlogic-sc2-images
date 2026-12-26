@@ -1,0 +1,47 @@
+# Installed as /etc/xdg/mimeapps.list (Desktop image): default programs for
+# the file manager (pcmanfm-qt), xdg-open and Firefox downloads. Without it
+# the first program in mimeinfo.cache wins, which opened pictures, WebM
+# videos and FLAC music in Firefox. Users change it per type in the file
+# manager (right click > Open With... > "Set selected application as default")
+# or in LXQt Settings > File Associations; that goes to ~/.config/mimeapps.list.
+[Default Applications]
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+text/html=firefox.desktop
+application/xhtml+xml=firefox.desktop
+application/pdf=firefox.desktop
+inode/directory=pcmanfm-qt.desktop
+text/plain=featherpad.desktop
+image/jpeg=lximage-qt.desktop
+image/png=lximage-qt.desktop
+image/gif=lximage-qt.desktop
+image/webp=lximage-qt.desktop
+image/bmp=lximage-qt.desktop
+image/tiff=lximage-qt.desktop
+image/svg+xml=lximage-qt.desktop
+image/avif=lximage-qt.desktop
+video/mp4=mpv.desktop
+video/x-matroska=mpv.desktop
+video/webm=mpv.desktop
+video/quicktime=mpv.desktop
+video/x-msvideo=mpv.desktop
+video/mpeg=mpv.desktop
+video/mp2t=mpv.desktop
+video/ogg=mpv.desktop
+video/x-flv=mpv.desktop
+video/3gpp=mpv.desktop
+video/x-ms-wmv=mpv.desktop
+audio/mpeg=mpv.desktop
+audio/flac=mpv.desktop
+audio/x-flac=mpv.desktop
+audio/ogg=mpv.desktop
+audio/x-vorbis+ogg=mpv.desktop
+audio/opus=mpv.desktop
+audio/x-opus+ogg=mpv.desktop
+audio/mp4=mpv.desktop
+audio/aac=mpv.desktop
+audio/x-wav=mpv.desktop
+audio/wav=mpv.desktop
+audio/webm=mpv.desktop
+audio/x-matroska=mpv.desktop
+audio/ac3=mpv.desktop
