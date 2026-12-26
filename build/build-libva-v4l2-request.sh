@@ -22,7 +22,7 @@ COMMIT=0a5aa2b3a78094bca2c4e8d79315bc6b6444ce57
 # sha256 of "git archive --format=tar $COMMIT" (the source tree itself)
 TREE_SHA256=f67d592e6472e865299db5a9e169bc35d396b5fadd953f6a44e0a2960172520d
 PKG=jmsc200a-libva-v4l2-request
-VER=$TAG-1jmsc1
+VER=$TAG-3jmsc1
 log() { echo "[libva-v4l2-request $(date +%H:%M:%S)] $*"; }
 die() { echo "build-libva-v4l2-request: $*" >&2; exit 1; }
 
@@ -51,6 +51,13 @@ ac_ensure "$CH" build-essential meson ninja-build pkgconf libva-dev libdrm-dev
 B=/build/libva-v4l2-request
 rm -rf "$CH$B"; mkdir -p "$CH$B/src"
 git -C "$G" archive --format=tar "$COMMIT" | tar -C "$CH$B/src" -xf -
+# JMSC200A fixes: H.264 flat scaling matrix, HEVC on aml-vdec-drv (patch headers say why)
+PATCHES=
+for p in "$(dirname "$0")"/patches/libva-v4l2-request/*.patch; do
+	log "patch $(basename "$p")"
+	patch -d "$CH$B/src" -p1 --forward --batch < "$p" >/dev/null || die "patch failed: $p"
+	PATCHES="$PATCHES $(basename "$p")"
+done
 
 log "meson build (release)"
 ac_run "$CH" sh -ec "cd $B/src
@@ -69,8 +76,9 @@ D=$R/usr/share/doc/$PKG
 mkdir -p "$D" "$R/DEBIAN"
 install -m 644 "$CH$B/src/COPYING" "$D/COPYING"
 install -m 644 "$CH$B/src/README" "$D/README"
+for p in "$(dirname "$0")"/patches/libva-v4l2-request/*.patch; do install -m 644 "$p" "$D/"; done
 cat > "$D/copyright" <<EOF
-libva-v4l2_request $TAG ($COMMIT)
+libva-v4l2_request $TAG ($COMMIT) with JMSC200A patches:$PATCHES
 Source: $SRC_URL
 Copyright: Ondrej Jirman (megi) and contributors; based on bootlin's libva-v4l2-request
 License: GPL-3.0-or-later (full text: COPYING)

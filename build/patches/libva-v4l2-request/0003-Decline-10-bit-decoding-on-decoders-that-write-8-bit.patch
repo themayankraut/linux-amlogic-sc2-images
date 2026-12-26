@@ -1,0 +1,160 @@
+From c0fa4ce244132e208c978d0c480999b930cdc523 Mon Sep 17 00:00:00 2001
+From: Mayank Raut <msingh2127@gmail.com>
+Date: Sat, 26 Dec 2026 14:00:00 +0000
+Subject: [PATCH] Decline 10-bit decoding on decoders that write 8-bit pictures
+ only
+
+The Amlogic SC2 decoder (aml-vdec-drv) decodes 10-bit HEVC, VP9 and
+AV1 streams but writes the pictures as 8-bit: all its CAPTURE formats
+are 8-bit. VA-API clients ask for P010 surfaces for a 10-bit stream,
+and then cannot read what they get: FFmpeg stops at the first frame
+with "Failed to read image from surface ... (operation failed)".
+
+Mark such decoders when enumerating them and decline 10-bit there:
+
+- HEVC Main10 and VP9 Profile 2 are 10-bit only; leave them out of the
+  profile list, so clients do not offer VA-API for those streams and
+  decode them in software from the start.
+- AV1 Profile 0 covers 8- and 10-bit streams and has to stay for the
+  8-bit ones. A client decoding a 10-bit AV1 stream asks for P010
+  surfaces while it sets up, before any picture; turn those down, and
+  it falls back to software decoding the same way.
+
+Written with the help of Claude Opus (Anthropic).
+---
+ src/driver.c       | 39 +++++++++++++++++++++++++++++++++++++++
+ src/surface.c      | 22 ++++++++++++++++++++++
+ src/v4l2_request.h |  8 ++++++++
+ 3 files changed, 69 insertions(+)
+
+diff --git a/src/driver.c b/src/driver.c
+index 1f93497..6fa07d8 100644
+--- a/src/driver.c
++++ b/src/driver.c
+@@ -332,6 +332,16 @@ static bool video_device_is_request_decoder(const char *path,
+ 
+ 	snprintf(decoder->card, sizeof(decoder->card), "%s", capability.card);
+ 
++	/*
++	 * The Amlogic SC2 decoder decodes 10-bit HEVC, VP9 and AV1, but writes
++	 * the pictures as 8-bit (all its CAPTURE formats are 8-bit). VA-API
++	 * clients ask for P010 surfaces for a 10-bit stream and then cannot
++	 * read the 8-bit pictures (FFmpeg: "Failed to read image from
++	 * surface"), so 10-bit decoding is declined on it.
++	 */
++	decoder->output_8bit_only =
++		!strcmp((const char *)capability.driver, "aml-vdec-drv");
++
+ 	if (capabilities & V4L2_CAP_VIDEO_M2M_MPLANE)
+ 		output_type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
+ 	else if (capabilities & V4L2_CAP_VIDEO_M2M)
+@@ -606,11 +616,36 @@ static bool driver_supports_hevc_10bit(struct v4l2r_driver *drv)
+ 	return false;
+ }
+ 
++bool v4l2r_driver_has_10bit_output(struct v4l2r_driver *drv,
++				   uint32_t pixelformat)
++{
++	for (unsigned int i = 0; i < drv->nb_decoders; i++) {
++		const struct v4l2r_decoder *decoder = &drv->decoders[i];
++
++		if (decoder->output_8bit_only)
++			continue;
++		if (!pixelformat)
++			return true;
++		for (unsigned int j = 0; j < decoder->nb_pixelformats; j++) {
++			if (decoder->pixelformats[j] == pixelformat)
++				return true;
++		}
++	}
++
++	return false;
++}
++
+ /*
+  * Whether a decode profile is usable: some decoder must accept the codec's
+  * coded format, and for 10-bit profiles the hardware must actually support the
+  * higher bit depth (advertising Main10 on an 8-bit-only decoder would make
+  * clients pick VA-API and then fail every frame at decode time).
++ *
++ * The profiles that are 10-bit only are also left out when the decoders that
++ * take the codec write 8-bit pictures only: clients then do not offer VA-API
++ * for such streams and decode them in software. AV1 Profile 0 covers 8- and
++ * 10-bit streams, so it stays; v4l2r_CreateSurfaces2() turns down the 10-bit
++ * surfaces a client asks for with a 10-bit AV1 stream instead.
+  */
+ static bool driver_supports_profile(struct v4l2r_driver *drv, VAProfile profile)
+ {
+@@ -622,6 +657,10 @@ static bool driver_supports_profile(struct v4l2r_driver *drv, VAProfile profile)
+ 	if (profile == VAProfileHEVCMain10 && !driver_supports_hevc_10bit(drv))
+ 		return false;
+ 
++	if ((profile == VAProfileHEVCMain10 || profile == VAProfileVP9Profile2) &&
++	    !v4l2r_driver_has_10bit_output(drv, codec->pixelformat))
++		return false;
++
+ 	return true;
+ }
+ 
+diff --git a/src/surface.c b/src/surface.c
+index f7fe03d..dc6f71a 100644
+--- a/src/surface.c
++++ b/src/surface.c
+@@ -44,6 +44,28 @@ VAStatus v4l2r_CreateSurfaces2(VADriverContextP va_ctx, unsigned int format,
+ 		}
+ 	}
+ 
++	/*
++	 * No decoder can hand out 10-bit pictures (they write 10-bit streams
++	 * as 8-bit only): turn down 10-bit surfaces. A client decoding a 10-bit
++	 * stream (AV1 Profile 0 covers both depths) asks for them while setting
++	 * up, before any picture, and falls back to software decoding when they
++	 * cannot be had; handing out surfaces it could not read would fail
++	 * every frame instead. With a format converter 10-bit configs get NV12
++	 * surfaces and never get here.
++	 */
++	if (((format & VA_RT_FORMAT_YUV420_10) || fourcc == VA_FOURCC_P010) &&
++	    !v4l2r_driver_has_10bit_output(drv, 0) &&
++	    !v4l2r_converter_available(drv)) {
++		static bool logged;
++
++		if (!logged) {
++			v4l2r_log("10-bit surfaces declined: the decoder writes "
++				  "8-bit pictures only\n");
++			logged = true;
++		}
++		return VA_STATUS_ERROR_UNSUPPORTED_RT_FORMAT;
++	}
++
+ 	for (i = 0; i < num_surfaces; i++) {
+ 		struct v4l2r_surface *surface;
+ 		VASurfaceID id;
+diff --git a/src/v4l2_request.h b/src/v4l2_request.h
+index 80ca83e..a60c876 100644
+--- a/src/v4l2_request.h
++++ b/src/v4l2_request.h
+@@ -98,6 +98,9 @@ struct v4l2r_decoder {
+ 	 * device can do 10-bit (e.g. Allwinner A64 lacks it), and the kernel only
+ 	 * rejects it at decode time, so probe it up front and gate Main10. */
+ 	bool hevc_10bit;
++	/* Whether this decoder writes 10-bit streams as 8-bit pictures only
++	 * (Amlogic SC2 aml-vdec-drv: its CAPTURE formats are all 8-bit). */
++	bool output_8bit_only;
+ };
+ 
+ /*
+@@ -560,6 +563,11 @@ bool v4l2r_converter_available(struct v4l2r_driver *drv);
+ /* Whether the detected converter can read this pixelformat. */
+ bool v4l2r_converter_supports(struct v4l2r_driver *drv, uint32_t pixelformat);
+ 
++/* Whether some decoder that takes this coded pixelformat (0: any) can hand
++ * out 10-bit pictures (driver.c). */
++bool v4l2r_driver_has_10bit_output(struct v4l2r_driver *drv,
++				   uint32_t pixelformat);
++
+ /* Set up the conversion chain for the context's selected CAPTURE format.
+  * Called once from the CAPTURE setup path; on failure the context decodes
+  * without conversion (and 10-bit output stays NV15). */
+-- 
+2.43.0
+

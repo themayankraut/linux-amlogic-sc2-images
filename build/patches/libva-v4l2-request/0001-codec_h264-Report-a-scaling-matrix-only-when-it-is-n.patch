@@ -1,0 +1,83 @@
+From 4aabf97719de540abdff6323b6be054d848d0751 Mon Sep 17 00:00:00 2001
+From: Mayank Raut <msingh2127@gmail.com>
+Date: Sat, 26 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/2] codec_h264: Report a scaling matrix only when it is not
+ flat
+
+VA-API clients always send an IQ matrix, flat (all 16) when the stream
+has none, and VA-API does not say whether the SPS or PPS carried one.
+The driver set V4L2_H264_PPS_FLAG_SCALING_MATRIX_PRESENT for every
+stream. Drivers that rebuild the PPS from the controls (Amlogic SC2
+aml-vdec-drv) then put pic_scaling_matrix_present_flag and explicit
+lists into every PPS, Main profile included, and the SC2 microcode
+answers that with a configuration request.
+
+Set the flag only when the matrix is not flat, as the GStreamer and
+FFmpeg V4L2 request decoders do: a flat matrix is what the decoder
+applies without one. FFmpeg sends the IQ matrix after the picture
+parameters, so update the PPS of the current picture as well.
+
+Written with the help of Claude Opus (Anthropic).
+---
+ src/codec_h264.c | 31 +++++++++++++++++++++++++++++--
+ 1 file changed, 29 insertions(+), 2 deletions(-)
+
+diff --git a/src/codec_h264.c b/src/codec_h264.c
+index 9c5459e..6fc57e5 100644
+--- a/src/codec_h264.c
++++ b/src/codec_h264.c
+@@ -77,6 +77,8 @@ struct h264_context {
+ 	bool pps_defaults_known;
+ 	uint8_t num_ref_idx_l0_default_minus1;
+ 	uint8_t num_ref_idx_l1_default_minus1;
++	/* The last VA IQ matrix was not all 16 (Flat_4x4_16/Flat_8x8_16). */
++	bool scaling_matrix_present;
+ };
+ 
+ /*
+@@ -347,8 +349,18 @@ static void h264_fill_sps_pps(struct v4l2r_context *ctx,
+ 			codec->num_ref_idx_l1_default_minus1;
+ 	}
+ 
+-	/* VA-API clients always provide a scaling matrix. */
+-	pps->flags |= V4L2_H264_PPS_FLAG_SCALING_MATRIX_PRESENT;
++	/*
++	 * VA-API clients always send an IQ matrix, flat (all 16) when the
++	 * stream has none, and VA-API does not say whether the SPS or PPS
++	 * carried one. Report a matrix only when it is not flat, as the
++	 * GStreamer and FFmpeg V4L2 request decoders do: a flat matrix is what
++	 * the decoder applies without one, and drivers that rebuild the PPS
++	 * from this flag (Amlogic SC2 aml-vdec-drv) otherwise emit
++	 * pic_scaling_matrix_present_flag for every stream, Main profile
++	 * included.
++	 */
++	if (codec->scaling_matrix_present)
++		pps->flags |= V4L2_H264_PPS_FLAG_SCALING_MATRIX_PRESENT;
+ }
+ 
+ static void h264_fill_dpb(struct v4l2r_context *ctx,
+@@ -474,6 +486,21 @@ static void h264_fill_scaling_matrix(struct h264_context *codec,
+ 	       sizeof(codec->scaling_matrix.scaling_list_8x8[0]));
+ 	memcpy(codec->scaling_matrix.scaling_list_8x8[1], iq->ScalingList8x8[1],
+ 	       sizeof(codec->scaling_matrix.scaling_list_8x8[1]));
++
++	codec->scaling_matrix_present = false;
++	for (size_t i = 0; i < sizeof(iq->ScalingList4x4); i++)
++		if (((const uint8_t *)iq->ScalingList4x4)[i] != 16)
++			codec->scaling_matrix_present = true;
++	for (size_t i = 0; i < sizeof(iq->ScalingList8x8); i++)
++		if (((const uint8_t *)iq->ScalingList8x8)[i] != 16)
++			codec->scaling_matrix_present = true;
++
++	/* The IQ matrix may come after the picture parameters (FFmpeg sends
++	 * it after), which already built this picture's PPS. */
++	if (codec->scaling_matrix_present)
++		codec->pps.flags |= V4L2_H264_PPS_FLAG_SCALING_MATRIX_PRESENT;
++	else
++		codec->pps.flags &= ~V4L2_H264_PPS_FLAG_SCALING_MATRIX_PRESENT;
+ }
+ 
+ static void h264_fill_slice_params(struct v4l2r_context *ctx,
+-- 
+2.43.0
+
