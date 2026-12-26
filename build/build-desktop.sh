@@ -92,6 +92,9 @@ mkdir -p "$M/etc/environment.d" "$M/etc/profile.d" "$M/etc/firefox/policies" \
 # media: VA-API for all sessions, Firefox policy, Bluetooth codecs, HDMI passthrough
 crlf "$MD/50-jmsc200a-vaapi.conf" "$M/etc/environment.d/50-jmsc200a-vaapi.conf"
 crlf "$MD/jmsc200a-vaapi.sh" "$M/etc/profile.d/jmsc200a-vaapi.sh"
+# beta3: GStreamer decodes AV1 in software (hardware decoder timeouts not yet safe)
+crlf "$MD/52-jmsc200a-gst-av1.conf" "$M/etc/environment.d/52-jmsc200a-gst-av1.conf"
+crlf "$MD/jmsc200a-gst-av1.sh" "$M/etc/profile.d/jmsc200a-gst-av1.sh"
 # Firefox hardware decoding: RDD sandbox off by default (owner decision);
 # switch: jmsc200a-browser firefox-sandbox on|off
 crlf "$MD/51-jmsc200a-firefox-rdd.conf" "$M/etc/environment.d/51-jmsc200a-firefox-rdd.conf"

@@ -7,9 +7,11 @@ video is shown as 8-bit.
 Three ways reach the decoder:
 
 1. GStreamer (no setup): its V4L2 stateless decoders (v4l2slh264dec,
-   v4l2slh265dec, v4l2slvp9dec, v4l2slav1dec, v4l2slmpeg2dec) rank above
-   the software decoders, so GStreamer players use them automatically:
-   Showtime ("Video Player"), Clapper, Totem, gst-play-1.0.
+   v4l2slh265dec, v4l2slvp9dec, v4l2slmpeg2dec) rank above the software
+   decoders, so GStreamer players use them automatically: Showtime
+   ("Video Player"), Clapper, Totem, gst-play-1.0. AV1 is decoded in
+   software in beta3: GST_PLUGIN_FEATURE_RANK=v4l2slav1dec:NONE in
+   /etc/environment.d/52-jmsc200a-gst-av1.conf (and /etc/profile.d).
      gst-play-1.0 file.mkv
      GST_DEBUG=v4l2*:3 gst-play-1.0 file.mkv     (shows the decoder in use)
 
