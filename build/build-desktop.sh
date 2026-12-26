@@ -104,6 +104,19 @@ crlf "$MD/MEDIA.txt" "$M/usr/local/share/doc/jmsc200a/MEDIA.txt"
 # Kodi session at the login screen
 crlf "$MD/jmsc200a-kodi-session.sh" "$M/usr/local/bin/jmsc200a-kodi-session" 755
 crlf "$MD/jmsc200a-kodi.desktop" "$M/usr/share/wayland-sessions/jmsc200a-kodi.desktop"
+# ... and from the LXQt menu, back to the desktop on leaving Kodi (no login screen;
+# Kodi runs on GBM only, so it cannot run inside the desktop)
+crlf "$DD/jmsc200a-switch-session.sh" "$M/usr/local/sbin/jmsc200a-switch-session" 755
+crlf "$DD/jmsc200a-switch-session@.service" "$M/etc/systemd/system/jmsc200a-switch-session@.service"
+mkdir -p "$M/etc/polkit-1/rules.d" "$M/usr/local/share/applications"
+crlf "$DD/50-jmsc200a-switch-session.rules" "$M/etc/polkit-1/rules.d/50-jmsc200a-switch-session.rules"
+KODI_ICON=multimedia-video-player
+for s in 256x256 128x128 64x64 48x48; do
+	f=/opt/jmsc200a-media/share/icons/hicolor/$s/apps/kodi.png
+	[ -f "$M$f" ] && { KODI_ICON=$f; break; }
+done
+sed -e 's/\r$//' -e "s|^Icon=.*|Icon=$KODI_ICON|" "$MD/jmsc200a-kodi-menu.desktop" \
+	> "$M/usr/local/share/applications/jmsc200a-kodi.desktop"
 # greetd: autologin user filled in at start (account made at installation)
 crlf "$DD/jmsc200a-greetd-config.sh" "$M/usr/local/sbin/jmsc200a-greetd-config" 755
 crlf "$DD/greetd-jmsc200a.conf" "$M/etc/systemd/system/greetd.service.d/50-jmsc200a.conf"

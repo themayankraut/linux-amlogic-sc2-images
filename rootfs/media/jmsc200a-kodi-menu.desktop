@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kodi
+GenericName=Media Center
+Comment=Closes the desktop and starts Kodi on the TV; Power > Exit in Kodi comes back to the desktop
+Exec=systemctl start --no-block jmsc200a-switch-session@kodi.service
+Icon=multimedia-video-player
+Terminal=false
+Categories=AudioVideo;Video;Player;TV;
