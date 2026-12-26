@@ -109,6 +109,23 @@ crlf "$DD/jmsc200a-greetd-config.sh" "$M/usr/local/sbin/jmsc200a-greetd-config" 
 crlf "$DD/greetd-jmsc200a.conf" "$M/etc/systemd/system/greetd.service.d/50-jmsc200a.conf"
 # default programs (pictures: LXImage, video and music: mpv, web and PDF: Firefox)
 crlf "$DD/mimeapps.list" "$M/etc/xdg/mimeapps.list"
+# menu: hide LXQt entries that do nothing on labwc (X11-only monitor and brightness
+# tools, screen lock without a Wayland locker, hibernate without swap);
+# /usr/local/share/applications comes before /usr/share in XDG_DATA_DIRS
+mkdir -p "$M/usr/local/share/applications"
+for d in lxqt-config-monitor lxqt-config-brightness lxqt-lockscreen lxqt-hibernate; do
+	src=$M/usr/share/applications/$d.desktop
+	[ -f "$src" ] || continue
+	sed -e '/^NoDisplay=/d' -e '/^\[Desktop Entry\]/a NoDisplay=true' "$src" \
+		> "$M/usr/local/share/applications/$d.desktop"
+done
+# login screen (tuigreet): only the two sessions of the image, not the bare "labwc"
+SD=$M/usr/local/share/jmsc200a/sessions
+rm -rf "$SD"; mkdir -p "$SD"
+for s in lxqt-wayland.desktop jmsc200a-kodi.desktop; do
+	[ -f "$M/usr/share/wayland-sessions/$s" ] || die "session entry $s missing"
+	cp "$M/usr/share/wayland-sessions/$s" "$SD/$s"
+done
 ln -sf /usr/lib/systemd/system/greetd.service "$M/etc/systemd/system/display-manager.service"
 ln -sf /usr/lib/systemd/system/graphical.target "$M/etc/systemd/system/default.target"
 
@@ -116,9 +133,30 @@ ln -sf /usr/lib/systemd/system/graphical.target "$M/etc/systemd/system/default.t
 S=$M/etc/skel/.config
 mkdir -p "$S/lxqt" "$S/labwc" "$S/gtk-3.0" "$S/gtk-4.0" "$S/Kvantum" "$S/mpv" "$M/etc/skel/.kodi/userdata"
 cp -a "$M/usr/share/lxqt/wayland/labwc/." "$S/labwc/"
+# lxqt-wayland-session 0.1.1's rc.xml binds some keys twice (labwc keeps the last one:
+# Super+Enter = alacritty, Alt+Space = window menu) and to programs that are not in the
+# image or do nothing on Wayland (bemenu, X11 brightness, a screen lock without a locker).
+# Volume keys: wpctl on the default sink (HDMI or Bluetooth), at most 100 %.
+sed -i -e '/<keybind key="W-Return">/{N;N;/alacritty/d}' \
+	-e '/<keybind key="A-F3">/{N;N;/bemenu-run/d}' \
+	-e '/<keybind key="A-Space">/{N;N;/client-menu/d}' \
+	-e '/<keybind key="W-l">/{N;N;/lockscreen/d}' \
+	-e '/<keybind key="XF86_MonBrightness\(Up\|Down\)">/{N;N;/lxqt-config-brightness/d}' \
+	-e 's|command="amixer sset Master 5%-"|command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"|' \
+	-e 's|command="amixer sset Master 5%+"|command="wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"|' \
+	-e 's|command="amixer sset Master toggle"|command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"|' \
+	"$S/labwc/rc.xml"
+if grep -qE 'alacritty|bemenu-run|lockscreen|lxqt-config-brightness|amixer' "$S/labwc/rc.xml" ||
+	[ "$(grep -c '<keybind key="A-Space">' "$S/labwc/rc.xml")" != 1 ]; then
+	die "labwc rc.xml: key binding clean-up did not apply (lxqt-wayland-session changed?)"
+fi
 crlf "$DD/labwc-autostart" "$S/labwc/autostart"
 crlf "$DD/labwc-environment" "$S/labwc/environment"
 printf '[General]\n__userfile__=true\ncompositor=labwc\n' > "$S/lxqt/session.conf"
+# lxqt-session's xscreensaver entry: xscreensaver is not in the image (nothing to start)
+mkdir -p "$S/autostart"
+printf '[Desktop Entry]\nType=Application\nName=XScreenSaver\nHidden=true\n' \
+	> "$S/autostart/lxqt-xscreensaver-autostart.desktop"
 crlf "$DD/lxqt.conf" "$S/lxqt/lxqt.conf"
 crlf "$DD/kvantum.kvconfig" "$S/Kvantum/kvantum.kvconfig"
 crlf "$DD/gtk-settings.ini" "$S/gtk-3.0/settings.ini"

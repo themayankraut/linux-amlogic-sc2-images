@@ -13,7 +13,10 @@
 set -u
 CONF=/etc/greetd/config.toml
 user=$(getent passwd 1000 | cut -d: -f1)
-greeter="tuigreet --time --remember --remember-session --asterisks --sessions /usr/share/wayland-sessions --cmd startlxqtwayland"
+# session list: only LXQt and Kodi (build-desktop.sh), else every Wayland session
+sessions=/usr/local/share/jmsc200a/sessions
+[ -d "$sessions" ] || sessions=/usr/share/wayland-sessions
+greeter="tuigreet --time --remember --remember-session --asterisks --sessions $sessions --cmd startlxqtwayland"
 {
 	echo "# written by /usr/local/sbin/jmsc200a-greetd-config at every greetd start"
 	echo "[terminal]"
