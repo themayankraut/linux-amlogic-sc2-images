@@ -1,6 +1,14 @@
 {
   "policies": {
     "DisableAppUpdate": true,
+    "DontCheckDefaultBrowser": true,
+    "UserMessaging": {
+      "SkipOnboarding": true,
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "MoreFromMozilla": false,
+      "Locked": false
+    },
     "Preferences": {
       "media.ffmpeg.vaapi.enabled": { "Value": true, "Status": "default" },
       "media.hardware-video-decoding.enabled": { "Value": true, "Status": "default" },
