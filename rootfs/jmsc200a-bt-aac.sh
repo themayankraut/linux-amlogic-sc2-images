@@ -5,7 +5,7 @@
 # Fraunhofer's FDK AAC (libfdk-aac), is in Debian's non-free archive.
 #
 #   jmsc200a-bt-aac install PLUGIN.deb [--yes]
-#       PLUGIN.deb = jmsc200a-pipewire-bt-aac_<pipewire version>jmsc1_arm64.deb
+#       PLUGIN.deb = jmsc200a-pipewire-bt-aac_<version>_arm64.deb (e.g. 1.4.2-1jmsc2)
 #       from the JMSC200A release (check it against the release SHA256SUMS)
 #   jmsc200a-bt-aac remove
 #   jmsc200a-bt-aac status
@@ -32,10 +32,22 @@ install)
 	[ -f "$deb" ] || die "usage: jmsc200a-bt-aac install jmsc200a-pipewire-bt-aac_*_arm64.deb"
 	deb=$(readlink -f "$deb")
 	[ "$(dpkg-deb -f "$deb" Package 2>/dev/null)" = "$PKG" ] || die "$deb is not the $PKG package"
-	want=$(dpkg-deb -f "$deb" Depends | sed -n 's/.*libspa-0.2-bluetooth (= \([^)]*\)).*/\1/p')
+	dep=$(dpkg-deb -f "$deb" Depends)
+	# new plugins: ">= X" and "<< Y" (any Debian revision of one PipeWire release);
+	# older ones: "= X"
+	lo=$(echo "$dep" | sed -n 's/.*libspa-0.2-bluetooth (>= \([^)]*\)).*/\1/p')
+	hi=$(echo "$dep" | sed -n 's/.*libspa-0.2-bluetooth (<< \([^)]*\)).*/\1/p')
+	eq=$(echo "$dep" | sed -n 's/.*libspa-0.2-bluetooth (= \([^)]*\)).*/\1/p')
 	have=$(dpkg-query -W -f '${Version}' libspa-0.2-bluetooth 2>/dev/null) ||
 		die "PipeWire Bluetooth support (libspa-0.2-bluetooth) is not installed"
-	[ "$want" = "$have" ] || die "plugin is for PipeWire $want, this system has $have: use the matching plugin"
+	if [ -n "$eq" ]; then
+		[ "$eq" = "$have" ] || die "plugin is for PipeWire $eq, this system has $have: use the matching plugin"
+	elif [ -n "$lo" ] && [ -n "$hi" ]; then
+		dpkg --compare-versions "$have" ge "$lo" && dpkg --compare-versions "$have" lt "$hi" ||
+			die "plugin is for PipeWire $lo up to (not incl.) $hi, this system has $have: use the matching plugin"
+	else
+		die "$deb does not say which PipeWire it is for"
+	fi
 	# Debian non-free, restricted to the FDK AAC library
 	. /etc/os-release
 	echo "deb http://deb.debian.org/debian $VERSION_CODENAME non-free
@@ -78,7 +90,7 @@ deb http://security.debian.org/debian-security $VERSION_CODENAME-security non-fr
 	fi
 	apt-get install -y "$t"/${LIB}_*.deb "$deb"
 	echo "AAC installed. Restart your audio (or log out and in): systemctl --user restart wireplumber pipewire"
-	echo "Pair or reconnect the headphones; the codec shows in the sound settings and in: pactl list cards | grep -i codec"
+	echo "Pair or reconnect the headphones; the codec shows in: wpctl inspect @DEFAULT_AUDIO_SINK@ | grep codec"
 	;;
 remove)
 	[ "$(id -u)" = 0 ] || die "run as root: sudo jmsc200a-bt-aac remove"

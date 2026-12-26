@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # Build PipeWire's Bluetooth AAC codec module for the desktop image's
 # PipeWire (Debian 13: pipewire 1.4.2-1) as a separate, optional package:
-#   jmsc200a-pipewire-bt-aac_1.4.2-1jmsc1_arm64.deb
+#   jmsc200a-pipewire-bt-aac_1.4.2-1jmsc2_arm64.deb
 #     /usr/lib/aarch64-linux-gnu/spa-0.2/bluez5/libspa-codec-bluez5-aac.so
 #
 # Why separate: Debian builds PipeWire without AAC because the AAC encoder
@@ -22,7 +22,7 @@ PWVER=1.4.2-1
 DSC_URL=http://deb.debian.org/debian/pool/main/p/pipewire/pipewire_$PWVER.dsc
 DSC_SHA256=602242d6287b6813c9c3f04307b438ad12cc257e5d7703afe22ace8b41b3645f
 PKG=jmsc200a-pipewire-bt-aac
-VER=$PWVER"jmsc1"
+VER=$PWVER"jmsc2"
 log() { echo "[pipewire-bt-aac $(date +%H:%M:%S)] $*"; }
 die() { echo "build-pipewire-bt-aac: $*" >&2; exit 1; }
 
@@ -86,13 +86,18 @@ Fraunhofer FDK AAC Codec Library for Android"; no patent license is granted
 by that license). Installed only on request with jmsc200a-bt-aac.
 EOF
 size=$(du -sk --exclude=DEBIAN "$R" | cut -f1)
+# Fits every Debian revision of the same upstream PipeWire (1.4.2-1 and its
+# security/point updates 1.4.2-1+deb13uN): an exact "= 1.4.2-1" would make
+# "apt upgrade" keep back Debian's whole PipeWire (and its security fixes).
+PWUP=${PWVER%-*}
+PWNEXT=$(echo "$PWUP" | awk -F. -v OFS=. '{ $NF = $NF + 1; print }')
 cat > "$R/DEBIAN/control" <<EOF
 Package: $PKG
 Version: $VER
 Architecture: arm64
 Maintainer: JMSC200A Linux images <noreply@invalid>
 Installed-Size: $size
-Depends: libspa-0.2-bluetooth (= $PWVER), libfdk-aac2t64 (>= 2.0.3), libc6
+Depends: libspa-0.2-bluetooth (>= $PWVER), libspa-0.2-bluetooth (<< $PWNEXT~), libfdk-aac2t64 (>= 2.0.3), libc6
 Section: contrib/sound
 Priority: optional
 Description: AAC codec for Bluetooth audio in PipeWire (optional)
