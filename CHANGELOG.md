@@ -101,9 +101,25 @@ How to read the marks:
   plane without a copy through the CPU. 720p and 1080p play at full frame
   rate in our test player; 4K60 HEVC plays at 59.9 fps with no dropped
   frames, both with 1080p output and at native 4K. *Tested on the box.* Kodi
-  uses this same V4L2 path; mpv and Firefox use VA-API, whose HEVC fix is
-  still being finished for the Desktop image. Kodi, mpv and Firefox
-  themselves on the box: *Pending* (Desktop image test).
+  uses this same V4L2 path ([[KODI-RESULT]]); mpv and Firefox use VA-API
+  (next items). Kodi and Firefox themselves on the box: *Pending*
+  (Desktop image test).
+- **VA-API (mpv, Firefox):** H.264, 8-bit HEVC and 8-bit VP9 are decoded in
+  hardware through VA-API, bit-exact against software decoding. *Tested on
+  the box* (test clips). Before, the VA-API driver refused HEVC on this
+  decoder and mpv and Firefox fell back to software. In mpv on the author's
+  screen, the 8-bit test videos played with hardware decoding. *Tested on
+  the box.*
+- **10-bit HEVC and VP9 in mpv and Firefox:** decoded in software (the
+  decoder writes 10-bit video as 8-bit pictures, so the VA-API driver turns
+  it down and the players switch by themselves). This may stutter, above
+  all at 4K. *Tested on the box* (mpv switches to software; a 10-bit HEVC
+  video stuttered on the author's screen).
+- **AV1 in software:** AV1 is decoded in software in every player on the
+  Desktop image (mpv, Firefox, Kodi, GStreamer players); Firefox asks
+  YouTube for VP9, which plays in hardware. AV1 hardware decoding returns
+  once the decoder handles errors safely (beta4). *Pending* (Desktop image
+  test).
 - **GStreamer fix:** Debian 13's GStreamer 1.26.2 copied every 1080p HEVC
   frame through the CPU. The images include the upstream fix (from 1.26.5).
 - **Decoder firmware from your own box:** the decoder needs Amlogic
@@ -214,6 +230,16 @@ How to read the marks:
   `gpg-agent` (before, `sudo jmsc200a-browser brave` could stop silently).
   Checked while building the image (Mozilla's key); on the box *pending*
   with the Desktop test.
+- Made for a TV: Kodi in the menu (*Sound & Video* > *Kodi*; leaving Kodi
+  returns to the desktop without logging in); pictures open in LXImage,
+  videos and music in mpv (before, the file manager opened them in
+  Firefox); a taller panel; no Suspend in the menus (suspend/resume is not
+  supported in beta3); no dead menu entries and key bindings; Firefox
+  without its first-run pages; a UTF-8 locale; first steps (Wi-Fi,
+  Bluetooth, time zone, keyboard, screen size) in
+  [docs/DESKTOP.md](docs/DESKTOP.md#first-steps-on-the-tv). The optional
+  AAC plugin no longer holds back Debian's PipeWire security updates.
+  Settings checked on a copy of the Desktop system; on the box *pending*.
 
 ### Installer
 
@@ -246,6 +272,9 @@ project.
 ### Known limitations
 
 - **MPEG-4 Part 2 (DivX, Xvid)** is decoded on the CPU.
+- **A damaged or unusual video file can make the hardware video decoder
+  time out;** in rare cases this can make the system unstable until a
+  restart. A fix that stops the decoder safely is planned for beta4.
 - **Dolby Atmos** only by passthrough to a receiver or soundbar; the box does
   not decode Atmos itself.
 - **Streaming DRM:** Widevine L3 only, in Brave only, usually up to 720p

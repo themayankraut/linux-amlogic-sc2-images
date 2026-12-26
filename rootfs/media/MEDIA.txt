@@ -3,7 +3,9 @@ Video and audio on the JMSC200A (desktop image)
 
 The box decodes H.264, HEVC (8/10-bit), VP9 (profile 0/2), AV1, MPEG-2 and
 MJPEG (limited range) in hardware (/dev/video0, driver aml-vdec-drv). 10-bit
-video is shown as 8-bit.
+video is shown as 8-bit. In beta3 every player on this image decodes AV1 in
+software (the decoder does not yet handle errors safely; beta4); Firefox asks
+YouTube for VP9, which plays in hardware.
 Three ways reach the decoder:
 
 1. GStreamer (no setup): its V4L2 stateless decoders (v4l2slh264dec,
@@ -20,6 +22,11 @@ Three ways reach the decoder:
      vainfo                                       (lists the profiles)
      mpv --hwdec=vaapi file.mkv                   ("Using hardware decoding (vaapi)")
      ffmpeg -hwaccel vaapi -i file.mkv -f null -
+   Through VA-API, H.264, 8-bit HEVC and 8-bit VP9 are decoded in hardware.
+   10-bit HEVC, 10-bit VP9 and all AV1 are decoded in software: the driver
+   turns them down and mpv and Firefox switch by themselves (4K and 10-bit
+   may stutter). Firefox has AV1 off (media.av1.enabled in about:config),
+   so YouTube sends VP9, which plays in hardware.
    Firefox (Mozilla's package, preset by /etc/firefox/policies): about:support,
    "Media" section, "Hardware video decoding". Brave (optional,
    "sudo jmsc200a-browser brave"): brave://gpu and brave://media-internals.
@@ -39,11 +46,14 @@ Three ways reach the decoder:
    Power > Exit returns to the desktop): its own FFmpeg with the V4L2
    request hwaccel shows decoded frames directly on a video plane.
    Settings > Player > Videos: "Allow using DRM PRIME decoder" (on),
-   "PRIME render method": Direct to plane.
+   "PRIME render method": Direct to plane. AV1 is decoded in software.
 
 Some VP9 streams (backward adaptation without frame-parallel mode) are
 refused by the hardware and need a software decoder; mpv and Kodi switch
 automatically, GStreamer players may stop with an error.
+A damaged or unusual video file can make the hardware video decoder time
+out; in rare cases this can make the system unstable until a restart (a fix
+that stops the decoder safely is planned for beta4).
 
 Bluetooth audio
 ---------------
