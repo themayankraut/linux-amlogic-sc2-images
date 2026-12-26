@@ -1,0 +1,67 @@
+From: Mayank Raut <msingh2127@gmail.com>
+Date: Sat, 26 Dec 2026 19:00:00 +0000
+Subject: [PATCH] avcodec/av1dec: Do not offer the V4L2 request hwaccel
+ (JMSC200A)
+
+The Amlogic SC2 decoder (aml-vdec-drv) parses the AV1 frame header from
+the bitstream; the V4L2 request hwaccel sends the tile data alone. Every
+picture timed out in the decoder (61 'av1: decode timeout' for a 2 s
+clip), and on the box a decoder left running after the timeouts
+corrupted system memory: unrelated processes died with SIGILL until a
+power cycle. Prepending the frame header (an earlier attempt) stopped
+the timeouts but was not bit-exact.
+
+Leave the V4L2 request entry out of the native AV1 decoder's hardware
+configs and pixel formats. Kodi's DRM PRIME decoder then finds no
+hardware config for AV1 and plays it in software (libdav1d), as does
+the ffmpeg tool. The hwaccel stays compiled, unused. Not for upstream.
+
+Written with the help of Claude Opus (Anthropic).
+---
+--- a/libavcodec/av1dec.c	2026-12-26 17:31:09.294594181 +0000
++++ b/libavcodec/av1dec.c	2026-12-26 17:31:09.728529838 +0000
+@@ -30,6 +30,17 @@
+ #include "avcodec.h"
+ #include "av1_parse.h"
+ #include "av1dec.h"
++
++/*
++ * JMSC200A: the AV1 V4L2 request hwaccel is not offered. The Amlogic SC2
++ * decoder (aml-vdec-drv) parses the AV1 frame header from the bitstream,
++ * which this hwaccel does not send (it sends the tile data alone): every
++ * picture timed out in the decoder, and a decoder left running after a
++ * timeout corrupted system memory. AV1 is decoded in software (libdav1d,
++ * which avcodec_find_decoder() prefers anyway); GStreamer's v4l2slav1dec,
++ * which sends the frame header, keeps the hardware path.
++ */
++#define JMSC200A_NO_AV1_V4L2REQUEST 1
+ #include "atsc_a53.h"
+ #include "bytestream.h"
+ #include "codec_internal.h"
+@@ -580,7 +591,7 @@
+ #if CONFIG_AV1_VULKAN_HWACCEL
+         *fmtp++ = AV_PIX_FMT_VULKAN;
+ #endif
+-#if CONFIG_AV1_V4L2REQUEST_HWACCEL
++#if CONFIG_AV1_V4L2REQUEST_HWACCEL && !JMSC200A_NO_AV1_V4L2REQUEST
+         *fmtp++ = AV_PIX_FMT_DRM_PRIME;
+ #endif
+         break;
+@@ -610,7 +621,7 @@
+ #if CONFIG_AV1_VULKAN_HWACCEL
+         *fmtp++ = AV_PIX_FMT_VULKAN;
+ #endif
+-#if CONFIG_AV1_V4L2REQUEST_HWACCEL
++#if CONFIG_AV1_V4L2REQUEST_HWACCEL && !JMSC200A_NO_AV1_V4L2REQUEST
+         *fmtp++ = AV_PIX_FMT_DRM_PRIME;
+ #endif
+         break;
+@@ -1574,7 +1585,7 @@
+ #if CONFIG_AV1_VULKAN_HWACCEL
+         HWACCEL_VULKAN(av1),
+ #endif
+-#if CONFIG_AV1_V4L2REQUEST_HWACCEL
++#if CONFIG_AV1_V4L2REQUEST_HWACCEL && !JMSC200A_NO_AV1_V4L2REQUEST
+         HWACCEL_V4L2REQUEST(av1),
+ #endif
+ 

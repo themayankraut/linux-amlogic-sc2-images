@@ -27,7 +27,7 @@ URL=https://github.com/chewitt/ffmpeg/archive/$COMMIT.tar.gz
 SHA256=eed6678e9a1877a5bd36b7ea85c510a41f17c172f045153ec8f177bf477f4fc1
 PREFIX=/opt/jmsc200a-media
 PKG=jmsc200a-ffmpeg-v4l2request
-VER=9.0.2+armsoc${COMMIT:0:7}-1jmsc1
+VER=9.0.2+armsoc${COMMIT:0:7}-4jmsc1
 log() { echo "[ffmpeg $(date +%H:%M:%S)] $*"; }
 die() { echo "build-ffmpeg-v4l2request: $*" >&2; exit 1; }
 
@@ -54,6 +54,14 @@ ac_ensure "$CH" build-essential pkgconf libudev-dev libdrm-dev libdav1d-dev libg
 B=/build/ffmpeg
 rm -rf "$CH$B"; mkdir -p "$CH$B"
 tar -C "$CH$B" --strip-components=1 -xzf "$TB"
+# JMSC200A fixes (patch headers say why): H.264 scaling-matrix flag only for real matrices,
+# AV1 V4L2 request hwaccel not offered (AV1 in software)
+PATCHES=
+for p in "$(dirname "$0")"/patches/ffmpeg-v4l2request/*.patch; do
+	log "patch $(basename "$p")"
+	patch -d "$CH$B" -p1 --forward --batch < "$p" >/dev/null || die "patch failed: $p"
+	PATCHES="$PATCHES $(basename "$p")"
+done
 
 log "configure"
 ac_run "$CH" sh -ec "cd $B
@@ -86,9 +94,10 @@ file -b "$R$PREFIX/lib/libavcodec.so."*.*.* | grep -q 'ARM aarch64' || die "liba
 D=$R/usr/share/doc/$PKG
 mkdir -p "$D" "$R/DEBIAN"
 install -m 644 "$CH$B/COPYING.GPLv3" "$D/COPYING.GPLv3"
+for p in "$(dirname "$0")"/patches/ffmpeg-v4l2request/*.patch; do install -m 644 "$p" "$D/"; done
 cat > "$D/copyright" <<EOF
 FFmpeg 9.0.2 + V4L2 Request API hwaccels, chewitt/ffmpeg commit $COMMIT
-($URL, sha256 $SHA256)
+($URL, sha256 $SHA256) with JMSC200A patches:$PATCHES
 License: GPL-3.0-or-later (built with --enable-gpl --enable-version3)
 Installed in $PREFIX for Kodi; Debian's FFmpeg is not replaced.
 EOF

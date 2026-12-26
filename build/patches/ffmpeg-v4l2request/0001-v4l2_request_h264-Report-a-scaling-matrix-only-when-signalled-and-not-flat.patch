@@ -1,0 +1,65 @@
+From: Mayank Raut <msingh2127@gmail.com>
+Date: Sat, 26 Dec 2026 15:00:00 +0000
+Subject: [PATCH] avcodec/v4l2_request_h264: Report a scaling matrix only when
+ the stream has one
+
+fill_pps() set V4L2_H264_PPS_FLAG_SCALING_MATRIX_PRESENT for every
+stream ("FFmpeg always provide a scaling matrix"). The matrix FFmpeg
+provides is the resolved one, flat (all 16) when neither the SPS nor
+the PPS carries a matrix. The Amlogic SC2 decoder (aml-vdec-drv)
+rebuilds the PPS from this flag and decodes the P and B pictures of
+such ordinary streams wrongly when it is set (I pictures right; box:
+57 of 60 frames differ, 31.6 dB). The VA-API driver made the same
+mistake and is bit-exact on the same clip without it.
+
+Set the flag only when the SPS or the PPS signals a matrix and the
+resolved matrix is not flat, as the GStreamer V4L2 decoder does; a
+flat matrix is what the decoder applies without one.
+
+Written with the help of Claude Opus (Anthropic).
+---
+--- a/libavcodec/v4l2_request_h264.c	2026-12-26 13:14:48.403912920 +0000
++++ b/libavcodec/v4l2_request_h264.c	2026-12-26 13:14:48.812776319 +0000
+@@ -181,6 +181,22 @@
+         ctrl->flags |= V4L2_H264_SPS_FLAG_DIRECT_8X8_INFERENCE;
+ }
+ 
++static int scaling_matrix_is_flat(const PPS *pps, int chroma_format_idc)
++{
++    /* The 8x8 lists in use: Intra/Inter Y, and Cb/Cr for 4:4:4. */
++    int n8x8 = chroma_format_idc == 3 ? 6 : 2;
++
++    for (int i = 0; i < 6; i++)
++        for (int j = 0; j < 16; j++)
++            if (pps->scaling_matrix4[i][j] != 16)
++                return 0;
++    for (int i = 0; i < n8x8; i++)
++        for (int j = 0; j < 64; j++)
++            if (pps->scaling_matrix8[n8x8 == 6 ? i : i * 3][j] != 16)
++                return 0;
++    return 1;
++}
++
+ static void fill_pps(struct v4l2_ctrl_h264_pps *ctrl, const H264Context *h)
+ {
+     const SPS *sps = h->ps.sps;
+@@ -222,8 +238,17 @@
+     if (pps->transform_8x8_mode)
+         ctrl->flags |= V4L2_H264_PPS_FLAG_TRANSFORM_8X8_MODE;
+ 
+-    /* FFmpeg always provide a scaling matrix */
+-    ctrl->flags |= V4L2_H264_PPS_FLAG_SCALING_MATRIX_PRESENT;
++    /*
++     * FFmpeg always provides a resolved scaling matrix, flat (all 16) when
++     * neither the SPS nor the PPS carries one. Report a matrix only when the
++     * stream signals one that is not flat: a flat matrix is what the decoder
++     * applies without one, and drivers that rebuild the PPS from this flag
++     * (Amlogic SC2 aml-vdec-drv) otherwise put explicit lists into every PPS
++     * and decode the P and B pictures of ordinary streams wrongly.
++     */
++    if ((sps->scaling_matrix_present || pps->pic_scaling_matrix_present_flag) &&
++        !scaling_matrix_is_flat(pps, sps->chroma_format_idc))
++        ctrl->flags |= V4L2_H264_PPS_FLAG_SCALING_MATRIX_PRESENT;
+ }
+ 
+ static int v4l2_request_h264_start_frame(AVCodecContext *avctx,
