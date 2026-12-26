@@ -119,6 +119,10 @@ for d in lxqt-config-monitor lxqt-config-brightness lxqt-lockscreen lxqt-hiberna
 	sed -e '/^NoDisplay=/d' -e '/^\[Desktop Entry\]/a NoDisplay=true' "$src" \
 		> "$M/usr/local/share/applications/$d.desktop"
 done
+# UTF-8 locale for every login (pam_env reads /etc/default/locale; without it LANG is
+# unset = POSIX "C": terminal programs mangle non-ASCII file names and titles). The image
+# has only C.UTF-8 (built into glibc). Time zone: UTC, see docs/DESKTOP.md.
+[ -s "$M/etc/default/locale" ] || echo 'LANG=C.UTF-8' > "$M/etc/default/locale"
 # no suspend/hibernate offered (no tested wake-up on the box)
 mkdir -p "$M/etc/systemd/sleep.conf.d"
 crlf "$DD/jmsc200a-sleep.conf" "$M/etc/systemd/sleep.conf.d/50-jmsc200a.conf"
