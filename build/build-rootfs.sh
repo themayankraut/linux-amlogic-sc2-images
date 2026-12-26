@@ -168,6 +168,10 @@ for D in "$RS" "$M"; do
 	: > "$D/etc/machine-id"
 	rm -rf "$D"/var/lib/apt/lists/* "$D"/var/cache/apt/*.bin "$D"/var/cache/apt/archives/*.deb
 	rm -rf "$D"/tmp/* "$D"/var/tmp/* "$D"/root/.bash_history
+	# debootstrap copies the build machine's /etc/resolv.conf into the new system and
+	# systemd-resolved's postinst keeps that copy as /etc/.resolv.conf.systemd-resolved.bak
+	# when it links /etc/resolv.conf to its stub: drop the copy (build-release.sh checks)
+	rm -f "$D"/etc/.resolv.conf.systemd-resolved.bak
 	find "$D/var/log" -type f -delete
 	# no root password, no keys: the user account is created at installation
 	[ ! -s "$D/root/.ssh/authorized_keys" ] || { echo "authorized_keys in $D"; exit 1; }
