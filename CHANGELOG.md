@@ -240,6 +240,16 @@ How to read the marks:
   [docs/DESKTOP.md](docs/DESKTOP.md#first-steps-on-the-tv). The optional
   AAC plugin no longer holds back Debian's PipeWire security updates.
   Settings checked on a copy of the Desktop system; on the box *pending*.
+- **No more GPU errors when a program closes:** the Desktop image ships
+  Mesa 26.1.6 with the upstream fix for GPU errors and a short pause when a
+  program that draws with the GPU closes (Mesa MR 44680, from Mesa 26.3).
+  *Tested on the box:* 0 GPU faults in 90 test cycles (18 before). An apt
+  pin keeps this build until Debian's Mesa 26.3 or newer reaches
+  trixie-backports, which then replaces it on the next upgrade; a Debian
+  security update for Mesa 26.1 or 26.2 would need a rebuild of ours.
+  The server image has no Mesa and is not affected. mpv keeps
+  `opengl-glfinish=yes` in its default settings (it was the earlier
+  workaround; measured on the box without extra dropped frames, harmless).
 
 ### Installer
 
@@ -287,17 +297,6 @@ project.
   draws (cosmetic), and a faster path for GStreamer players that copy each
   frame through the CPU (4K H.264 is slower there than in players that show
   frames straight on the screen).
-- **Closing a program that draws with the GPU** can log GPU errors
-  ("Unhandled Page fault", "JOB_BUS_FAULT", "gpu sched timeout") and pause
-  the screen for up to half a second. This is a known bug in Mesa 26.1 (it
-  frees memory while the GPU is still finishing the last picture); the GPU
-  recovers by itself. In mpv the Desktop image avoids it by default
-  (`opengl-glfinish=yes` in the default mpv settings, see
-  [docs/DESKTOP.md](docs/DESKTOP.md#video-players)); other OpenGL programs
-  (Kodi, Firefox) may still show it. Fixed properly in Mesa 26.3; planned
-  for beta4 (newer Mesa, two small kernel fixes). The mpv setting was measured on
-  the box: no GPU errors when mpv closes, and no extra dropped frames with
-  hardware-decoded 1080p and 4K video (H.264, VP9). *Tested on the box.*
 - Vulkan is experimental and off by default; OpenGL ES 3.1 is supported.
 - Only the `_b`-active layout has been used on hardware. Tested on the
   author's units only.

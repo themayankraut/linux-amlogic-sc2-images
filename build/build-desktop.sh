@@ -16,7 +16,11 @@
 #                 jmsc200a-lxqt-wayland-session_*.deb and
 #                 jmsc200a-gst-v4l2codecs-fix_*.deb (required),
 #                 jmsc200a-ffmpeg-v4l2request_*.deb + jmsc200a-kodi_*.deb
-#                 (optional; without them Debian's Kodi 21 is installed)
+#                 (optional; without them Debian's Kodi 21 is installed),
+#                 mesa-libgallium, libgbm1, libegl-mesa0, libglx-mesa0 and
+#                 libgl1-mesa-dri _*jmsc*_arm64.deb (optional, all five or none:
+#                 our Mesa build with the panfrost exit fix; without them
+#                 Mesa comes from trixie-backports)
 set -euo pipefail
 REPO=$(readlink -f "$1"); M=$(readlink -f "$2")/main; DEBS=$(readlink -f "$3")
 log() { echo "[desktop $(date +%H:%M:%S)] $*"; }
@@ -54,10 +58,32 @@ in_root() { chroot "$M" /usr/bin/env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 
 printf '#!/bin/sh\nexit 101\n' > "$M/usr/sbin/policy-rc.d"; chmod 755 "$M/usr/sbin/policy-rc.d"
 mounts_on
+# our Mesa build (same version for all five: they depend on each other with '=')
+MESA_PKGS="mesa-libgallium libgbm1 libegl-mesa0 libglx-mesa0 libgl1-mesa-dri"
+MESA_DEBS=""
+rm -rf "$M/tmp/mesa"
+n=0; for p in $MESA_PKGS; do ls "$DEBS"/${p}_*jmsc*_arm64.deb >/dev/null 2>&1 && n=$((n + 1)); done
+if [ $n = 5 ]; then
+	mkdir -p "$M/tmp/mesa"
+	for p in $MESA_PKGS; do cp "$DEBS"/${p}_*jmsc*_arm64.deb "$M/tmp/mesa/"; done
+	[ "$(for f in "$M"/tmp/mesa/*.deb; do dpkg-deb -f "$f" Version; done | sort -u | wc -l)" = 1 ] ||
+		die "the Mesa .debs in $DEBS have different versions"
+	MESA_DEBS=$(cd "$M" && ls tmp/mesa/*.deb | sed 's#^#/#' | paste -sd' ')
+	log "Mesa: our build $(dpkg-deb -f "$M/tmp/mesa/mesa-libgallium_"*.deb Version)"
+elif [ $n != 0 ]; then
+	die "only $n of the 5 Mesa .debs ($MESA_PKGS) in $DEBS: all or none"
+fi
 log "packages"
 in_root apt-get update -q
 # shellcheck disable=SC2086
-in_root apt-get install -y -q $PKGS
+in_root apt-get install -y -q $PKGS $MESA_DEBS
+if [ -n "$MESA_DEBS" ]; then
+	want=$(dpkg-deb -f "$M/tmp/mesa/mesa-libgallium_"*.deb Version)
+	for p in $MESA_PKGS; do
+		[ "$(in_root dpkg-query -W -f '${Version}' "$p")" = "$want" ] || die "$p is not $want after apt"
+	done
+	rm -rf "$M/tmp/mesa"
+fi
 log "JMSC200A packages (VA-API driver, LXQt Wayland session, Kodi)"
 rm -rf "$M/tmp/debs"; mkdir -p "$M/tmp/debs"
 cp "$DEBS"/jmsc200a-libva-v4l2-request_*.deb "$DEBS"/jmsc200a-lxqt-wayland-session_*.deb \

@@ -78,15 +78,15 @@ the decoder handles errors safely (beta 4). A damaged or unusual video file can 
 video decoder time out; in rare cases this can make the system unstable until a restart. A fix that
 stops the decoder safely is planned for beta 4. Video in Firefox and Kodi on a screen: *pending*.
 
-Mesa 26.1 (the GPU driver in the image) can free memory while the GPU is still drawing the
-last picture of a program that is closing. The kernel then logs GPU errors ("Unhandled Page
-fault", "JOB_BUS_FAULT", "gpu sched timeout") and the screen can pause for up to half a second;
-the GPU recovers by itself. Mesa 26.3 fixes it (planned for beta 4). Until then the default
-mpv settings of the user the installer creates (`~/.config/mpv/mpv.conf`) contain
-`opengl-glfinish=yes`, which makes mpv wait for the GPU to finish each picture, so closing mpv
-no longer triggers the errors. If you removed that line or use your own `mpv.conf`, add
-`opengl-glfinish=yes` to `~/.config/mpv/mpv.conf`. Other OpenGL programs (Kodi, Firefox) can
-still show the errors when they close.
+The Desktop image ships Mesa 26.1.6 with the upstream fix for GPU errors and a short pause when a
+program that draws with the GPU closes (Mesa MR 44680, from Mesa 26.3). *Tested on the box:* 0 GPU
+faults in 90 test cycles (18 before). An apt pin (`/etc/apt/preferences.d/jmsc200a-mesa-backports`)
+keeps this build until Debian's Mesa 26.3 or newer reaches trixie-backports; that version has the
+fix and replaces ours on the next upgrade. A Debian security update for Mesa 26.1 or 26.2 would need
+a rebuild of ours (it would be held back by the pin). The default mpv settings
+(`~/.config/mpv/mpv.conf`) still contain `opengl-glfinish=yes`, the earlier workaround for this
+bug: it is harmless (no extra dropped frames with hardware-decoded video, measured on the box) and
+can stay.
 
 ## Monitor showing another input at start-up
 

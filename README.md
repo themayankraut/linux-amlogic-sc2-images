@@ -118,7 +118,7 @@ box: treat it as unknown.
 | HDR | yes | HDR10, HLG, 10-bit colour (simulated; needs testers with an HDR TV) |
 | VRR | yes | FreeSync, low framerate compensation (timing tested; needs testers with a FreeSync monitor) |
 | HDMI audio | yes | PCM 32-96 kHz (tested). Dolby/DTS passthrough incl. TrueHD/DTS-HD MA (simulated; needs testers with an AV receiver) |
-| GPU | yes | Mali-G31 with panfrost (OpenGL ES 3.1), up to 846 MHz, Mesa 26 from Debian backports (tested on two boxes). Closing a GPU program can pause the screen for up to 0.5 s (Mesa bug, see the [changelog](CHANGELOG.md#known-limitations)) |
+| GPU | yes | Mali-G31 with panfrost (OpenGL ES 3.1), up to 846 MHz, Mesa 26 from Debian backports (tested on two boxes); the Desktop image has Mesa 26.1.6 with the upstream fix for GPU errors when a GPU program closes (tested) |
 | Hardware video decoding | yes | H.264, HEVC (8/10-bit), VP9, AV1, MPEG-2, MJPEG (tested); video straight to the screen: 4K30 H.264 at 29.97 fps and 4K60 HEVC at 59.9 fps with no dropped frames in our test player (tested). Kodi, mpv and Firefox on the Desktop image: pending. MPEG-4 Part 2 (DivX/Xvid) on the CPU |
 | Front LED, reset pinhole | yes | LEDs, LED states and pinhole key tested; 5 s pinhole rescue restart tested with a simulated button press |
 | Crypto engine, 2D accelerator (GE2D) | yes | tested |

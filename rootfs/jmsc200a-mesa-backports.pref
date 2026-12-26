@@ -1,5 +1,31 @@
 # Mesa 25.0.7 in Debian 13 hangs the Mali-G31 GPU of the JMSC200A (Panfrost);
 # Mesa 26 from trixie-backports does not. Take only Mesa from backports.
+#
+# The Desktop image ships 26.1.6-1~bpo13+1jmsc1: the backports package plus the
+# upstream panfrost fix for GPU faults when a GL program exits (Mesa 26.3).
+# The first matching entry counts, so the order matters ('Pin: version' only
+# takes a trailing '*', no [..] patterns):
+#  - our build: kept over later backports 26.1/26.2 updates (they lack the fix),
+#  - backports 26.1/26.2: still preferred over Debian 13's 25.x when ours is not
+#    installed (server, or after removing ours),
+#  - everything else from backports (26.3 or later, which has the fix) replaces
+#    our build on the next upgrade.
+Package: src:mesa
+Pin: version 26.1.6-1~bpo13+1jmsc1
+Pin-Priority: 400
+
+Package: src:mesa
+Pin: version 26.1.*
+Pin-Priority: 300
+
+Package: src:mesa
+Pin: version 26.2.*
+Pin-Priority: 300
+
+Package: src:mesa
+Pin: version 25.*
+Pin-Priority: 200
+
 Package: src:mesa
 Pin: release n=trixie-backports
 Pin-Priority: 500
