@@ -28,7 +28,10 @@ COMMON="systemd systemd-sysv systemd-resolved systemd-timesyncd udev dbus kmod
  openssl ca-certificates curl wget nano less procps psmisc htop bash-completion
  avahi-daemon libnss-mdns zstd xz-utils gzip fdisk usbutils
  wpasupplicant iw wireless-regdb rfkill bluez apt-utils"
-MAINONLY="network-manager"
+MAINONLY="network-manager alsa-utils"
+# video decoder (jmsc200a-vendorfw needs python3 + dmsetup; Debian's
+# tee-supplicant.service runs our RPMB_EMU=OFF build) and the pinhole daemon
+MAINONLY="$MAINONLY python3 dmsetup tee-supplicant"
 
 mounts_off() {
 	for d in "$@"; do
@@ -51,6 +54,7 @@ cat > "$B/etc/apt/sources.list" <<EOF
 deb $MIRROR $SUITE main non-free-firmware
 deb $MIRROR $SUITE-updates main non-free-firmware
 deb http://security.debian.org/debian-security $SUITE-security main non-free-firmware
+deb $MIRROR $SUITE-backports main
 EOF
 # kernels come only from this project (the inactive boot partition); Debian kernels cannot boot here
 mkdir -p "$B/etc/apt/preferences.d"
@@ -59,6 +63,7 @@ Package: linux-image-* linux-headers-* grub-* u-boot*
 Pin: release *
 Pin-Priority: -1
 EOF
+sed 's/\r$//' "$REPO/rootfs/jmsc200a-mesa-backports.pref" > "$B/etc/apt/preferences.d/jmsc200a-mesa-backports"
 printf 'APT::Install-Recommends "false";\n' > "$B/etc/apt/apt.conf.d/90jmsc200a-no-recommends"
 # no policy-rc.d: services must not start inside the chroot
 printf '#!/bin/sh\nexit 101\n' > "$B/usr/sbin/policy-rc.d"; chmod 755 "$B/usr/sbin/policy-rc.d"

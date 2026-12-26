@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
 # JMSC200A Linux installer for Linux (and macOS) PCs.
-#   ./install.sh [install|check|restore|diagnose] [-s SERIAL] [--root-jar PATH]
+#   ./install.sh [install|check|restore|diagnose] [-s SERIAL] [--root-jar PATH] [--dry-run]
 # Needs: adb, sha256sum (or shasum), ssh/scp for restoring from Linux.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -9,13 +9,14 @@ cd "$HERE" || exit 1
 VERSION=$(head -n 1 VERSION 2>/dev/null || echo dev)
 D=/data/local/tmp/jmsc200a
 LOG="$HERE/install-log-$(date +%Y%m%d-%H%M%S).txt"
-SERIAL=""; ROOTJAR=""; ACTION=""; ROOTMODE=""; BACKUPDIR=""
+SERIAL=""; ROOTJAR=""; ACTION=""; ROOTMODE=""; BACKUPDIR=""; DRYRUN=0
 while [ $# -gt 0 ]; do
 	case "$1" in
 	-s) SERIAL=$2; shift ;;
 	--root-jar) ROOTJAR=$2; shift ;;
+	--dry-run) DRYRUN=1 ;;
 	install|check|restore|diagnose) ACTION=$1 ;;
-	*) echo "usage: $0 [install|check|restore|diagnose] [-s SERIAL] [--root-jar PATH]"; exit 2 ;;
+	*) echo "usage: $0 [install|check|restore|diagnose] [-s SERIAL] [--root-jar PATH] [--dry-run]"; exit 2 ;;
 	esac
 	shift
 done
@@ -94,14 +95,40 @@ select_box() {
 find_root() {
 	head_ "Root access"
 	if [ "$(adb_ shell id -u | tr -d '\r')" = 0 ]; then ROOTMODE=direct; ok "adb runs as root"; return; fi
-	if [ "$(adb_ shell "su -c 'id -u' 2>/dev/null" | tr -d '\r')" = 0 ]; then ROOTMODE=su; ok "root through su"; return; fi
+	JARPATH=""
 	if [ -n "$ROOTJAR" ]; then
-		adb_ push "$ROOTJAR" /data/local/tmp/jmsc200a-root.jar >/dev/null
+		JARPATH=$ROOTJAR
+	elif [ -f "$HERE/rootshell2.jar" ]; then
+		JARPATH=$HERE/rootshell2.jar
+	fi
+	if [ -n "$JARPATH" ]; then
+		adb_ push "$JARPATH" /data/local/tmp/jmsc200a-root.jar >/dev/null
 		if [ "$(adb_ shell "CLASSPATH=/data/local/tmp/jmsc200a-root.jar /system/bin/app_process / RootShell2 -c 'id -u'" | tr -d '\r')" = 0 ]; then
-			ROOTMODE=jar; ok "root through $ROOTJAR"; return
+			ROOTMODE=jar; ok "root through rootshell2.jar"; return
+		fi
+		warn "rootshell2.jar found but did not provide root"
+	else
+		if [ "$(adb_ shell '[ -f /data/local/tmp/rootshell2.jar ] && echo found' | tr -d '\r')" = found ]; then
+			adb_ shell 'cp /data/local/tmp/rootshell2.jar /data/local/tmp/jmsc200a-root.jar' >/dev/null
+			if [ "$(adb_ shell "CLASSPATH=/data/local/tmp/jmsc200a-root.jar /system/bin/app_process / RootShell2 -c 'id -u'" | tr -d '\r')" = 0 ]; then
+				ROOTMODE=jar; ok "root through rootshell2.jar (on device)"; return
+			fi
+			warn "rootshell2.jar found on device but did not provide root"
 		fi
 	fi
-	die "no root access. The box must already be unlocked and rooted (adb as root, or su)."
+	if [ "$(adb_ shell "su -c 'id -u' 2>/dev/null" | tr -d '\r')" = 0 ]; then ROOTMODE=su; ok "root through su (Magisk)"; return; fi
+	say ""
+	say "  No root access. The installer needs administrative (root) access on the box."
+	say "  Two methods are supported (set up one of them before running the installer):"
+	say ""
+	say "  Option A: rootshell2.jar"
+	say "    Place rootshell2.jar in the installer folder (next to install.sh),"
+	say "    or push it to the box: adb push rootshell2.jar /data/local/tmp/"
+	say ""
+	say "  Option B: Magisk"
+	say "    Install Magisk on the box and allow root access when prompted on the TV."
+	say "    The installer uses 'su' for root."
+	die "no root access (see the two options above)"
 }
 
 # root SCRIPT [quiet] -> output in $HERE/.last-run, streamed unless quiet
@@ -340,6 +367,11 @@ step_restore() {
 }
 
 say "JMSC200A Linux installer, version $VERSION (log: $LOG)"
+if [ $DRYRUN = 1 ]; then
+	need_adb; select_box; find_root
+	say ""; say "Dry run complete. Detected root mode: $ROOTMODE"
+	exit 0
+fi
 if [ -z "$ACTION" ]; then
 	warning
 	say "  1) Install Linux   2) Only check the box   3) Return to stock Android   4) Diagnostics   q) Quit"

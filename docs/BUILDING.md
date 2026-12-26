@@ -15,7 +15,10 @@ missing (on WSL2 the registration is lost when the WSL VM stops).
 
 Build the kernel from [linux-amlogic-sc2](https://github.com/themayankraut/linux-amlogic-sc2)
 (branch `sc2-v7.3.9`) with the
-[JMSC200A configuration fragment](https://github.com/themayankraut/linux-amlogic-sc2-patches/blob/main/config/jmsc200a.fragment).
+[JMSC200A configuration fragment](https://github.com/themayankraut/linux-amlogic-sc2-patches/blob/main/config/jmsc200a.fragment)
+and, for beta3, the
+[beta3 fragment](https://github.com/themayankraut/linux-amlogic-sc2-patches/blob/main/config/beta3.fragment)
+(see the patches repository README for the exact steps).
 For Docker bridge networking, check the final `.config` after `olddefconfig`:
 
 ```sh
@@ -56,7 +59,24 @@ The main Debian filesystem is stored inside `images/rescue.img` at
 The mainline initramfs unpacks it into the `@` btrfs subvolume on first installation.
 It also writes `OUT_DIR/jmsc200a-linux-update-VERSION.tar.gz` and its `.sha256`
 (`build/build-update.sh`): the same `boot-ml.img` and modules tar plus `update.sh`, for boxes
-that are already installed (see UPDATES.md). Publish all four files as release assets.
+that are already installed (see UPDATES.md). The beta3 bundle also includes board
+services, the non-emulating OP-TEE supplicant and the two optional media packages.
+The server build makes both packages in its own arm64 build root unless
+`UPDATE_DEBS=DIR` points to prebuilt `jmsc200a-gst-v4l2codecs-fix` and
+`jmsc200a-libva-v4l2-request` arm64 packages (one of each). To build the bundle
+alone from those outputs:
+
+```sh
+TOOLS_DIR=WORK_DIR/tools UPDATE_DEBS=WORK_DIR/debs \
+  bash build/build-update.sh 0.1.0-beta3 KERNEL_DIR WORK_DIR/boot-ml.img OUT_DIR
+```
+
+The beta3 update bundle is built for tests only and is not published: it replaces the kernel
+and modules but not the device tree, so beta2 to beta3 is a fresh installation (see UPDATES.md). A bundle that also
+replaces the device tree must ship `fire.dtb` and run `jmsc200a-kernel install boot-ml.img
+fire.dtb`. Use the installer's `boot-ml.img`, with its provisioning initramfs. The beta3
+kernel release must be `7.3.9-jmsc200a-b3`, with the integrated `aml-vdec-drv`,
+`gpio_keys_polled` and `dm-mod` modules. The bundle excludes vendor firmware.
 
 Each release must have its own kernel release string (`make kernelrelease`). An installed box
 keeps the previous kernel's modules for the fallback and recovery path, so the new modules are
@@ -70,3 +90,33 @@ Rebuild from scratch after changing packages, kernel files or base configuration
 
 The root filesystems contain no keys, passwords, fixed addresses or firmware: the user account,
 SSH host keys and firmware are created on each box.
+
+## Desktop variant
+
+```
+sudo apt install cmake curl gpg
+sudo VARIANT=desktop build/build-release.sh VERSION KERNEL_DIR WORK_DIR OUT_DIR
+```
+
+builds `jmsc200a-linux-desktop-VERSION.zip`: the same kernel, installer, rescue system and
+update bundle, with LXQt 2.1 on Wayland (labwc), greetd/tuigreet, PipeWire, Firefox (from
+Mozilla's repository), mpv, Showtime and Kodi in the main system (`build/build-desktop.sh`).
+Without `VARIANT` the server image is built exactly as before. Use a separate `WORK_DIR`.
+
+Packages not in Debian 13 are built from pinned sources (URL + sha256 or commit) in an arm64
+Debian 13 build root under qemu-user (`build/lib-arm64-chroot.sh`, `WORK_DIR/buildroot`, about
+an hour the first time; `SNAPSHOT=` pins all Debian packages to snapshot.debian.org):
+
+| Script | Package | Time (qemu-user) |
+|---|---|---|
+| `build-libva-v4l2-request.sh` | VA-API driver for the stateless decoder | ~15 min |
+| `build-lxqt-wayland-session.sh` | LXQt Wayland session for LXQt 2.1 | a few minutes |
+| `build-gst-v4l2codecs-fix.sh` | GStreamer v4l2codecs plugin with the 1.26.5 HEVC crop fix (dpkg-divert) | ~10 min |
+| `build-pipewire-bt-aac.sh` | optional Bluetooth AAC module (release asset only, never in an image) | ~6 min |
+| `build-ffmpeg-v4l2request.sh` | FFmpeg 9.0.2 + V4L2 request hwaccels in /opt | 1-1.5 h |
+| `build-kodi.sh` | Kodi 22 (GBM, DRM PRIME) in /opt | 5-8 h (40 min on arm64 hardware) |
+
+The FFmpeg and Kodi packages are not built by `build-release.sh`; put them into
+`DESKTOP_DEBS=DIR` (built before with the scripts above). Without them the image gets Debian's
+Kodi 21 (hardware decoding through VA-API only). Nothing proprietary is included: the video
+firmware comes from the box itself, Widevine is an opt-in download (`jmsc200a-widevine`).

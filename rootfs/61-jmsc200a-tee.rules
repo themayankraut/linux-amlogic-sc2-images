@@ -1,0 +1,6 @@
+# OP-TEE supplicant device: give it a systemd device unit, so that
+# tee-supplicant.service can wait for dev-teepriv0.device.
+KERNEL=="teepriv[0-9]*", TAG+="systemd"
+# eMMC RPMB partition: root only. The only user is tee-supplicant, which
+# forwards OP-TEE's signed frames (see tee-supplicant.service.d/50-jmsc200a.conf).
+KERNEL=="mmcblk[0-9]*rpmb", OWNER="root", GROUP="root", MODE="0600"

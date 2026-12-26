@@ -1,0 +1,29 @@
+[Unit]
+Description=jmsc200a: copy the video decoder firmware from this box's Android vendor partition
+# video_ucode.bin and the decoder's trusted application belong to the box's own
+# Android build and may not be redistributed, so they are not in the image.
+# jmsc200a-vendorfw maps vendor READ-ONLY (device-mapper over "super"), copies
+# both files to /lib/firmware and /lib/optee_armtz and writes nothing to the eMMC.
+# Runs once: only while one of the two files is missing.
+After=local-fs.target systemd-udevd.service
+Before=tee-supplicant.service jmsc200a-vdec.service
+ConditionPathExists=|!/lib/firmware/video_ucode.bin
+ConditionPathExists=|!/lib/optee_armtz/526fc4fc-7ee6-4a12-96e3-83da9565bce8.ta
+ConditionPathExists=/dev/super
+ConditionFileIsExecutable=/usr/bin/python3
+ConditionFileIsExecutable=/usr/sbin/dmsetup
+
+[Service]
+Type=oneshot
+# device-mapper is a module (CONFIG_BLK_DEV_DM=m); "-": built in is fine too
+ExecStartPre=-/sbin/modprobe dm_mod
+# "-": a box without the files (Android removed, other layout) still boots
+# normally, only without the hardware video decoder; the reason is in the journal.
+ExecStart=-/usr/local/sbin/jmsc200a-vendorfw --super /dev/super
+TimeoutStartSec=120
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=jmsc200a-vendorfw
+
+[Install]
+WantedBy=multi-user.target

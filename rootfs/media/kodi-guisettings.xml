@@ -1,0 +1,14 @@
+<!-- Installed as /etc/skel/.kodi/userdata/guisettings.xml (desktop image):
+     first-start defaults for Kodi on the JMSC200A. Kodi keeps every setting
+     not listed here at its own default and rewrites this file when settings
+     change. Audio: ALSA straight to HDMI (hdmi:CARD=JMSC200A, which sets the
+     IEC958 channel status), passthrough off until the user enables it for
+     an AV receiver. Video: DRM PRIME decoding shown directly on a plane. -->
+<settings version="2">
+    <setting id="audiooutput.audiodevice">ALSA:hdmi:CARD=JMSC200A,DEV=0</setting>
+    <setting id="audiooutput.passthroughdevice">ALSA:hdmi:CARD=JMSC200A,DEV=0</setting>
+    <setting id="audiooutput.passthrough">false</setting>
+    <setting id="audiooutput.channels">1</setting>
+    <setting id="videoplayer.useprimedecoder">true</setting>
+    <setting id="videoplayer.useprimerenderer">0</setting>
+</settings>

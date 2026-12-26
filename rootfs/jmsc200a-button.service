@@ -1,0 +1,13 @@
+[Unit]
+Description=jmsc200a: reset pinhole (short press: LED blink; hold 5 s: restart into the rescue system)
+ConditionFileIsExecutable=/usr/bin/python3
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/jmsc200a-button
+Restart=always
+RestartSec=5
+SyslogIdentifier=jmsc200a-button
+
+[Install]
+WantedBy=multi-user.target

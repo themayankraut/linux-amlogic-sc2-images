@@ -1,0 +1,18 @@
+[Unit]
+Description=jmsc200a: load the hardware video decoder (after its firmware and tee-supplicant)
+# udev does not load aml_vdec_drv (/etc/modprobe.d/jmsc200a-vdec.conf): its probe
+# loads the microcode through OP-TEE at once and fails without the supplicant.
+Requires=tee-supplicant.service
+After=tee-supplicant.service jmsc200a-vendorfw.service
+ConditionPathExists=/lib/firmware/video_ucode.bin
+ConditionPathExists=/lib/optee_armtz/526fc4fc-7ee6-4a12-96e3-83da9565bce8.ta
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# "-": no decoder is not a boot failure
+ExecStart=-/sbin/modprobe aml_vdec_drv
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

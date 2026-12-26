@@ -25,7 +25,8 @@ cross-checks `jboot=` against `blkdevparts=` (active boot read-only), then links
 |---|---|
 | 0 | **fallback** mainline kernel + initramfs (ANDROID! v2 image; the kernel of the installed release) |
 | 24 MiB | **current** mainline kernel + initramfs (kernel updates go here) |
-| 48 MiB | device tree |
+| 48 MiB | device tree of the **current** kernel (updated together with it) |
+| 52 MiB | device tree of the **fallback** kernel (never changed by an update) |
 | 56 MiB | last diagnostic log (kernel log or rescue/installer log), 1 MiB |
 | 60 MiB | boot breadcrumbs of the initramfs |
 
@@ -55,6 +56,9 @@ As implemented in `tools/env-reference/mknative_env.py` and, byte-identical, in
 - The rescue system, once it has started completely, sets 4 back to 3, so it stays the
   system started on power-on until it is left with `jmsc200a-boot linux` or a rollback.
 - If loading fails or `bootm` returns, `run storeboot` starts Android in the same power-on.
+- Each kernel boots with its own device tree: the current kernel (+24M) with the one at 48 MiB,
+  the fallback kernel (+0, also the rescue system) with the one at 52 MiB. If the device tree
+  read has no valid header, `mainline_boot` uses the one at 48 MiB.
 
 The mainline initramfs (`tools/initramfs/mainline/init`) decides the root: `jroot=cache` mounts the
 `cache` ext4 and switches into its `/debian` directory (rescue system); otherwise it applies a pending
@@ -109,6 +113,14 @@ Android cannot erase `userdata` while it uses it, so:
 does not get there, the counter reaches the rescue system, whose `jmsc200a-trial-repair.service`
 writes the good kernel back, resets the counter and restarts. In addition the fallback kernel at
 `/dev/jmsc200a-boot`+0 is tried before the rescue system.
+
+`jmsc200a-kernel install NEW.img NEW.dtb` (beta3 and later) does the same for a kernel and its
+device tree together: the device tree is checked (header, size, `jio,jmsc200a`), saved on `cache`
+as `trial.dtb`, written to +48M and read back. Confirmation needs both to match and promotes both
+(`good-kernel/fire.dtb`); the repair writes both back. The fallback kernel and its device tree at
++52M stay as installed, so a bad update can never leave the fallback without a matching device
+tree. Installations whose boot chain still loads one device tree for all kernels (beta2) refuse a
+device tree update.
 
 ## Snapshots
 

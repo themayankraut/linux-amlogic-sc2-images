@@ -25,7 +25,24 @@ if ! dd if="$GOOD" of=$BA bs=1M seek=24 conv=notrunc 2>/dev/null; then log "writ
 sync
 md=$(dd if=$BA bs=1M skip=24 count=25 2>/dev/null | head -c "$sz" | md5sum | cut -d' ' -f1)
 if [ "$md" != "$(md5sum < "$GOOD" | cut -d' ' -f1)" ]; then log "readback mismatch; not rebooting"; exit 1; fi
-rm -f "$D/kernel-trial" "$D/trial.img" "$D/kernel-trial.new"
+# the good kernel's device tree back to 48 MiB (the trial may have replaced it)
+GOODDT=$D/good-kernel/fire.dtb
+if [ -f "$GOODDT" ]; then
+	dsz=$(stat -c %s "$GOODDT")
+	if [ "$dsz" -le 64 ] || [ "$dsz" -gt $((256 * 1024)) ] ||
+	   [ "$(od -An -tx1 -N4 "$GOODDT" | tr -d ' \n')" != d00dfeed ]; then
+		log "good device tree invalid; not rebooting"; exit 1
+	fi
+	if ! dd if="$GOODDT" of=$BA bs=1M seek=48 conv=notrunc 2>/dev/null; then log "device tree write failed"; exit 1; fi
+	sync
+	echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+	dmd=$(dd if=$BA bs=1M skip=48 count=1 2>/dev/null | head -c "$dsz" | md5sum | cut -d' ' -f1)
+	if [ "$dmd" != "$(md5sum < "$GOODDT" | cut -d' ' -f1)" ]; then log "device tree readback mismatch; not rebooting"; exit 1; fi
+	log "good device tree restored ($dmd, $dsz bytes)"
+elif [ "$(wc -w < "$D/kernel-trial")" -ge 4 ]; then
+	log "trial had a device tree but no good device tree is on cache; not rebooting"; exit 1
+fi
+rm -f "$D/kernel-trial" "$D/trial.img" "$D/trial.dtb" "$D/kernel-trial.new"
 sync
 if [ -x "$ENVTOOL" ]; then
 	"$ENVTOOL" set /dev/env linux_tries 0 >> "$LOG" 2>&1 || log "could not reset linux_tries"

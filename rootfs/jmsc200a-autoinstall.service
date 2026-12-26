@@ -6,7 +6,10 @@ ConditionPathExists=/var/lib/jmsc200a/auto-install
 
 [Service]
 Type=oneshot
+# front LED: green fast blink during the installation, red slow blink (rescue) if it stops
+ExecStartPre=-/usr/local/sbin/jmsc200a-led update
 ExecStart=/usr/local/sbin/jmsc200a-autoinstall
+ExecStopPost=-/usr/local/sbin/jmsc200a-led default
 StandardOutput=journal+console
 StandardError=journal+console
 RemainAfterExit=yes

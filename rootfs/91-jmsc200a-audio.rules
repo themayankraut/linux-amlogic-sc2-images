@@ -1,0 +1,3 @@
+# Route the JMSC200A sound card to HDMI when it appears (after alsactl
+# restore in 90-alsa-restore.rules). See /usr/local/sbin/jmsc200a-audio.
+ACTION=="add", SUBSYSTEM=="sound", KERNEL=="controlC*", ATTRS{id}=="JMSC200A", RUN+="/usr/local/sbin/jmsc200a-audio"

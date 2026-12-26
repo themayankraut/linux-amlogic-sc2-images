@@ -1,0 +1,144 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+# Turn the main root filesystem of a release into the "Desktop" variant:
+# LXQt 2.1 on Wayland with labwc, greetd/tuigreet (autologin, session choice
+# LXQt or Kodi), PipeWire with Bluetooth hi-res codecs and HDMI passthrough,
+# Firefox (Mozilla's repository) with VA-API hardware decoding, mpv,
+# Showtime, Kodi, NetworkManager tray, TV-friendly defaults. Runs after
+# build-rootfs.sh (+ refresh-scripts.sh) on the same OUT_DIR; the rescue
+# system and everything else of the release stay as in the server image.
+# build-release.sh calls it with VARIANT=desktop only, so server images are
+# not affected.
+#
+#   build-desktop.sh REPO_DIR ROOTFS_DIR DEBS_DIR
+#     ROOTFS_DIR: OUT_DIR of build-rootfs.sh (main/ is changed)
+#     DEBS_DIR:   jmsc200a-libva-v4l2-request_*.deb,
+#                 jmsc200a-lxqt-wayland-session_*.deb and
+#                 jmsc200a-gst-v4l2codecs-fix_*.deb (required),
+#                 jmsc200a-ffmpeg-v4l2request_*.deb + jmsc200a-kodi_*.deb
+#                 (optional; without them Debian's Kodi 21 is installed)
+set -euo pipefail
+REPO=$(readlink -f "$1"); M=$(readlink -f "$2")/main; DEBS=$(readlink -f "$3")
+log() { echo "[desktop $(date +%H:%M:%S)] $*"; }
+die() { echo "build-desktop: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die "run as root"
+[ -x "$M/sbin/init" ] || die "no main root filesystem in $2"
+for p in jmsc200a-libva-v4l2-request jmsc200a-lxqt-wayland-session jmsc200a-gst-v4l2codecs-fix; do
+	ls "$DEBS"/${p}_*.deb >/dev/null 2>&1 || die "missing $p .deb in $DEBS"
+done
+# DESKTOP_CONFIG_ONLY=1 (build-release.sh with a cached desktop stage): packages are already
+# installed; only the configuration below is applied again
+if [ "${DESKTOP_CONFIG_ONLY:-0}" != 1 ]; then
+bash "$REPO/build/qemu-binfmt.sh"
+
+PKGS="libgl1-mesa-dri mesa-libgallium libegl-mesa0 libegl1 libgles2 libgbm1
+ labwc xwayland swaybg wlr-randr kanshi wdisplays wlopm
+ lxqt-session lxqt-panel lxqt-runner lxqt-config lxqt-policykit lxqt-notificationd
+ lxqt-qtplugin lxqt-themes lxqt-sudo pcmanfm-qt qterminal featherpad lximage-qt
+ pavucontrol-qt nm-tray blueman qt6-wayland xdg-desktop-portal-lxqt xdg-desktop-portal-wlr
+ xdg-user-dirs xdg-utils qt6-style-kvantum qt-style-kvantum-themes breeze-icon-theme
+ breeze-cursor-theme adwaita-icon-theme fonts-dejavu-core fonts-liberation2 fonts-noto-color-emoji
+ greetd tuigreet
+ pipewire pipewire-pulse pipewire-alsa wireplumber libspa-0.2-bluetooth bluez rtkit
+ libva2 libva-drm2 libva-wayland2 vainfo
+ mpv gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
+ gstreamer1.0-pipewire gstreamer1.0-tools showtime gpg"
+
+mounts_on() {
+	mount --bind /dev "$M/dev"; mount --bind /dev/pts "$M/dev/pts"
+	mount -t proc proc "$M/proc"; mount -t sysfs sys "$M/sys"
+}
+mounts_off() { for m in dev/pts dev proc sys; do umount -l "$M/$m" 2>/dev/null || true; done; }
+trap mounts_off EXIT
+in_root() { chroot "$M" /usr/bin/env DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 "$@"; }
+
+printf '#!/bin/sh\nexit 101\n' > "$M/usr/sbin/policy-rc.d"; chmod 755 "$M/usr/sbin/policy-rc.d"
+mounts_on
+log "packages"
+in_root apt-get update -q
+# shellcheck disable=SC2086
+in_root apt-get install -y -q $PKGS
+log "JMSC200A packages (VA-API driver, LXQt Wayland session, Kodi)"
+rm -rf "$M/tmp/debs"; mkdir -p "$M/tmp/debs"
+cp "$DEBS"/jmsc200a-libva-v4l2-request_*.deb "$DEBS"/jmsc200a-lxqt-wayland-session_*.deb \
+	"$DEBS"/jmsc200a-gst-v4l2codecs-fix_*.deb "$M/tmp/debs/"
+if ls "$DEBS"/jmsc200a-kodi_*.deb "$DEBS"/jmsc200a-ffmpeg-v4l2request_*.deb >/dev/null 2>&1; then
+	cp "$DEBS"/jmsc200a-kodi_*.deb "$DEBS"/jmsc200a-ffmpeg-v4l2request_*.deb "$M/tmp/debs/"
+	KODI=""
+else
+	log "no JMSC200A Kodi build in $DEBS: Debian's Kodi 21 (hardware decoding through VA-API)"
+	KODI=kodi
+fi
+in_root sh -c "apt-get install -y -q /tmp/debs/*.deb $KODI"
+rm -rf "$M/tmp/debs"
+
+log "Firefox from Mozilla's repository (pinned signing key)"
+install -m 755 "$REPO/rootfs/jmsc200a-browser.sh" "$M/usr/local/sbin/jmsc200a-browser"
+in_root /usr/local/sbin/jmsc200a-browser firefox --yes
+mounts_off
+fi
+
+log "configuration"
+# helper scripts (again here so a cached desktop stage gets the current versions)
+install -m 755 "$REPO/rootfs/jmsc200a-browser.sh" "$M/usr/local/sbin/jmsc200a-browser"
+install -m 755 "$REPO/rootfs/jmsc200a-widevine.sh" "$M/usr/local/sbin/jmsc200a-widevine"
+# opt-in AAC for Bluetooth: only the installer; no fdk-aac and no plugin in the image
+install -m 755 "$REPO/rootfs/jmsc200a-bt-aac.sh" "$M/usr/local/sbin/jmsc200a-bt-aac"
+R=$REPO/rootfs; MD=$R/media; DD=$R/desktop
+crlf() { sed 's/\r$//' "$1" > "$2"; chmod "${3:-644}" "$2"; }
+mkdir -p "$M/etc/environment.d" "$M/etc/profile.d" "$M/etc/firefox/policies" \
+	"$M/etc/wireplumber/wireplumber.conf.d" "$M/usr/share/alsa/cards" "$M/usr/share/wayland-sessions" \
+	"$M/usr/local/share/doc/jmsc200a" "$M/etc/systemd/system/greetd.service.d" "$M/etc/jmsc200a"
+# media: VA-API for all sessions, Firefox policy, Bluetooth codecs, HDMI passthrough
+crlf "$MD/50-jmsc200a-vaapi.conf" "$M/etc/environment.d/50-jmsc200a-vaapi.conf"
+crlf "$MD/jmsc200a-vaapi.sh" "$M/etc/profile.d/jmsc200a-vaapi.sh"
+# Firefox hardware decoding: RDD sandbox off by default (owner decision);
+# switch: jmsc200a-browser firefox-sandbox on|off
+crlf "$MD/51-jmsc200a-firefox-rdd.conf" "$M/etc/environment.d/51-jmsc200a-firefox-rdd.conf"
+echo 'export MOZ_DISABLE_RDD_SANDBOX=1' > "$M/etc/profile.d/jmsc200a-firefox-rdd.sh"
+crlf "$MD/jmsc200a-firefox-policies.json" "$M/etc/firefox/policies/policies.json"
+crlf "$MD/51-jmsc200a-bluetooth.conf" "$M/etc/wireplumber/wireplumber.conf.d/51-jmsc200a-bluetooth.conf"
+crlf "$MD/52-jmsc200a-hdmi-passthrough.conf" "$M/etc/wireplumber/wireplumber.conf.d/52-jmsc200a-hdmi-passthrough.conf"
+crlf "$MD/axg-sound-card.conf" "$M/usr/share/alsa/cards/axg-sound-card.conf"
+crlf "$MD/MEDIA.txt" "$M/usr/local/share/doc/jmsc200a/MEDIA.txt"
+# Kodi session at the login screen
+crlf "$MD/jmsc200a-kodi-session.sh" "$M/usr/local/bin/jmsc200a-kodi-session" 755
+crlf "$MD/jmsc200a-kodi.desktop" "$M/usr/share/wayland-sessions/jmsc200a-kodi.desktop"
+# greetd: autologin user filled in at start (account made at installation)
+crlf "$DD/jmsc200a-greetd-config.sh" "$M/usr/local/sbin/jmsc200a-greetd-config" 755
+crlf "$DD/greetd-jmsc200a.conf" "$M/etc/systemd/system/greetd.service.d/50-jmsc200a.conf"
+ln -sf /usr/lib/systemd/system/greetd.service "$M/etc/systemd/system/display-manager.service"
+ln -sf /usr/lib/systemd/system/graphical.target "$M/etc/systemd/system/default.target"
+
+# new users (the installer copies /etc/skel): TV-friendly LXQt + labwc defaults
+S=$M/etc/skel/.config
+mkdir -p "$S/lxqt" "$S/labwc" "$S/gtk-3.0" "$S/gtk-4.0" "$S/Kvantum" "$S/mpv" "$M/etc/skel/.kodi/userdata"
+cp -a "$M/usr/share/lxqt/wayland/labwc/." "$S/labwc/"
+crlf "$DD/labwc-autostart" "$S/labwc/autostart"
+crlf "$DD/labwc-environment" "$S/labwc/environment"
+printf '[General]\n__userfile__=true\ncompositor=labwc\n' > "$S/lxqt/session.conf"
+crlf "$DD/lxqt.conf" "$S/lxqt/lxqt.conf"
+crlf "$DD/kvantum.kvconfig" "$S/Kvantum/kvantum.kvconfig"
+crlf "$DD/gtk-settings.ini" "$S/gtk-3.0/settings.ini"
+crlf "$DD/gtk-settings.ini" "$S/gtk-4.0/settings.ini"
+crlf "$MD/mpv.conf" "$S/mpv/mpv.conf"
+crlf "$MD/kodi-guisettings.xml" "$M/etc/skel/.kodi/userdata/guisettings.xml"
+# panel: taller, larger icons (from LXQt's default panel layout)
+if [ -f "$M/etc/xdg/lxqt/panel.conf" ]; then
+	sed -e 's/^panelSize=.*/panelSize=48/' -e 's/^iconSize=.*/iconSize=32/' \
+		"$M/etc/xdg/lxqt/panel.conf" > "$S/lxqt/panel.conf"
+	grep -q '^panelSize=' "$S/lxqt/panel.conf" ||
+		sed -i '/^\[panel1\]/a panelSize=48\niconSize=32' "$S/lxqt/panel.conf"
+fi
+
+log "clean up"
+rm -f "$M/usr/sbin/policy-rc.d" "$M"/etc/ssh/ssh_host_*
+: > "$M/etc/machine-id"
+rm -rf "$M"/var/lib/apt/lists/* "$M"/var/cache/apt/*.bin "$M"/var/cache/apt/archives/*.deb
+rm -rf "$M"/tmp/* "$M"/var/tmp/* "$M"/root/.bash_history "$M"/root/.gnupg
+find "$M/var/log" -type f -delete
+if find "$M" \( -name 'video_ucode.bin' -o -name '526fc4fc-*.ta' -o -name 'libwidevinecdm.so' \
+	-o -name 'libfdk-aac*' -o -name 'libspa-codec-bluez5-aac.so' \) -print -quit | grep -q .; then
+	die "proprietary firmware, CDM or FDK AAC in the desktop root filesystem"
+fi
+log "main (desktop): $(du -sh "$M" | cut -f1)"

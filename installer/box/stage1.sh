@@ -5,7 +5,7 @@
 #   1. re-check the box (model, unlocked, active slot) and the backup marker
 #   2. verify the release files and the per-install files (user, password)
 #   3. take the Wi-Fi/Bluetooth firmware from THIS box's own Android
-#   4. inactive boot partition: mainline image @0 (fallback/rescue) and @24M, dtb @48M (readback-verified)
+#   4. inactive boot partition: mainline image @0 (fallback/rescue) and @24M, dtb @48M and fallback dtb @52M (readback-verified)
 #   5. cache: write the rescue system (readback-verified), then store the
 #      unit's firmware, the user setup and the first-boot marker in it
 #   6. env: add the Linux boot chain to the box's own live env (jmsc200a-env
@@ -114,6 +114,7 @@ step "$BOOT (the unused Android slot): kernels and device tree"
 wr_boot boot-ml.img 0 "fallback kernel"
 wr_boot boot-ml.img 24 "kernel"
 wr_boot fire.dtb 48 "device tree"
+wr_boot fire.dtb 52 "fallback device tree"
 # clear the old log areas (56-64 MiB) so diagnostics only show this installation
 dd if=/dev/zero of="$BN/$BOOT" bs=1M seek=56 count=8 conv=notrunc 2>/dev/null
 sync

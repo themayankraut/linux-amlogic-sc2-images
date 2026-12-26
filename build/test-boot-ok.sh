@@ -45,4 +45,20 @@ rm confirmed env.log
 echo 'linux_tries=3' > cmdline
 sh confirm.sh
 [[ -f confirmed && -f env.log ]]
+# a trial with a device tree: kernel and device tree must both match before promotion
+rm -f confirmed env.log
+printf 'oldtree' > "$d/good-kernel/fire.dtb"
+printf 'trial2' > "$d/trial.img"
+printf 'newtree' > "$d/trial.dtb"
+dd if="$d/trial.img" of=boot.img bs=1M seek=24 conv=notrunc status=none
+printf '%s 6 %s 7\n' "$(md5sum < "$d/trial.img" | cut -d' ' -f1)" "$(md5sum < "$d/trial.dtb" | cut -d' ' -f1)" > "$d/kernel-trial"
+printf 'oldtree' | dd of=boot.img bs=1M seek=48 conv=notrunc status=none
+echo 'linux_tries=1' > cmdline
+if sh confirm.sh; then echo 'unexpected promotion with the old device tree'; exit 1; fi
+[[ -f $d/kernel-trial && ! -e confirmed && ! -e env.log ]]
+[[ $(cat "$d/good-kernel/fire.dtb") == oldtree && $(cat "$d/good-kernel/boot-ml.img") == trial ]]
+printf 'newtree' | dd of=boot.img bs=1M seek=48 conv=notrunc status=none
+sh confirm.sh
+[[ $(cat "$d/good-kernel/boot-ml.img") == trial2 && $(cat "$d/good-kernel/fire.dtb") == newtree ]]
+[[ ! -e $d/kernel-trial && ! -e $d/trial.dtb && -f confirmed ]]
 echo 'BOOT CONFIRMATION TEST PASS'

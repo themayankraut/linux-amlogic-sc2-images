@@ -4,16 +4,16 @@
 #   build-update.sh VERSION KERNEL_DIR BOOT_ML_IMG OUT_DIR
 #     KERNEL_DIR:  holds exactly one modules-<release>.tar.gz (same build as the image)
 #     BOOT_ML_IMG: boot-ml.img of the release (kernel + initramfs)
+#     TOOLS_DIR and UPDATE_DEBS: build-optee-client and GST/libva outputs
 # Writes OUT_DIR/jmsc200a-linux-update-VERSION.tar.gz and its .sha256.
 set -euo pipefail
 VER=$1; K=$(readlink -f "$2"); IMG=$(readlink -f "$3"); OUT=$(readlink -f "$4")
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 case "$VER" in *[!0-9A-Za-z.-]*|'') echo "bad version"; exit 1 ;; esac
-mapfile -t MT < <(ls "$K"/modules-*.tar.gz)
+shopt -s nullglob
+MT=("$K"/modules-*.tar.gz)
 [ ${#MT[@]} = 1 ] || { echo "need exactly one modules tar in $K"; exit 1; }
 REL=$(basename "${MT[0]}" .tar.gz); REL=${REL#modules-}
-[ -z "$(tar -tzf "${MT[0]}" | grep -v -e "^$REL/" -e "^$REL\$" | head -n 1)" ] ||
-	{ echo "modules tar has paths outside $REL/"; exit 1; }
 NAME=jmsc200a-linux-update-$VER
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
@@ -24,11 +24,54 @@ install -m 644 "${MT[0]}" "$S/"
 echo "$REL" > "$S/RELEASE"
 echo "$VER" > "$S/VERSION"
 install -m 755 "$SRC/rootfs/jmsc200a-update.sh" "$S/update.sh"
+sed 's/\r$//' "$SRC/rootfs/jmsc200a-check-update.sh" > "$S/check.sh"
+mkdir "$T/stage"
+(cd "$S" && bash check.sh "$T/stage")
+# system files of this release, installed by update.sh (HDMI audio routing, Mesa pin, CPU frequency rate limit)
+mkdir "$S/files"
+for f in jmsc200a-audio.sh 91-jmsc200a-audio.rules jmsc200a-mesa-backports.pref jmsc200a-cpufreq.conf; do
+	sed 's/\r$//' "$SRC/rootfs/$f" > "$S/files/$f"
+done
+# front LED, reset pinhole, video decoder (firmware from the box's Android,
+# tee-supplicant without RPMB emulation); TOOLS_DIR is set by build-release.sh
+for f in jmsc200a-led.sh 90-jmsc200a-led.rules jmsc200a-logind.conf jmsc200a-button.py jmsc200a-button.service \
+	jmsc200a-boot-ok.service jmsc200a-vendorfw.py jmsc200a-vendorfw.service jmsc200a-vdec.service \
+	jmsc200a-vdec.conf jmsc200a-tee-supplicant.conf 61-jmsc200a-tee.rules \
+	jmsc200a-usb-mode.sh jmsc200a-usb-mode.service jmsc200a-usb0-nm.conf; do
+	sed 's/\r$//' "$SRC/rootfs/$f" > "$S/files/$f"
+done
+for f in axg-sound-card.conf 51-jmsc200a-bluetooth.conf 52-jmsc200a-hdmi-passthrough.conf \
+	50-jmsc200a-vaapi.conf jmsc200a-vaapi.sh; do
+	sed 's/\r$//' "$SRC/rootfs/media/$f" > "$S/files/$f"
+done
+: "${TOOLS_DIR:?run build-optee-client.sh}" "${UPDATE_DEBS:?build the GST and libva packages first}"
+install -m 755 "$TOOLS_DIR/tee-supplicant" "$S/files/tee-supplicant"
+install -m 644 "$TOOLS_DIR/optee-client-LICENSE" "$S/files/optee-client-LICENSE"
+file -b "$S/files/tee-supplicant" | grep -q 'ELF 64-bit LSB .*ARM aarch64' &&
+	grep -aqF '/dev/mmcblk%urpmb' "$S/files/tee-supplicant" &&
+	! grep -aqF ioctl_emu "$S/files/tee-supplicant" ||
+	{ echo "need arm64 tee-supplicant built with RPMB_EMU=OFF"; exit 1; }
+for p in jmsc200a-gst-v4l2codecs-fix jmsc200a-libva-v4l2-request; do
+	debs=("$UPDATE_DEBS"/"$p"_*_arm64.deb)
+	[[ ${#debs[@]} == 1 && $(dpkg-deb -f "${debs[0]}" Package) == "$p" &&
+		$(dpkg-deb -f "${debs[0]}" Architecture) == arm64 ]] ||
+		{ echo "need exactly one arm64 $p in $UPDATE_DEBS"; exit 1; }
+	install -m 644 "${debs[0]}" "$S/files/$p.deb"
+done
 sed -i 's/\r$//' "$S/update.sh"
 cat > "$S/README.txt" <<EOF
 JMSC200A Linux $VER kernel update (kernel $REL)
 
-For a box already running Debian installed with the JMSC200A installer.
+TEST ONLY: do not install on hardware until the beta2 shared device-tree
+compatibility gate in docs/UPDATES.md has been resolved.
+
+For a confirmed beta2 Server installation. Verify the outer SHA256 first.
+Needs Internet for Debian dependencies. Adds the crop fix for existing
+GStreamer plugins-bad (<1.26.5), and the VA-API driver if libva2 is present.
+Use sudo ./update.sh --media to install both stacks on a bare server too
+(about 633 MB additional space on a clean beta2). No desktop is installed.
+On reboot vendorfw reads the box's Android vendor firmware if missing;
+the non-emulating supplicant forwards authenticated OP-TEE RPMB requests.
 Read docs/UPDATES.md in the release before you start.
 
   tar -xzf $NAME.tar.gz
@@ -37,13 +80,10 @@ Read docs/UPDATES.md in the release before you start.
   sudo reboot
 
 The old kernel stays installed and is restored automatically if the new
-one does not start completely.
+one does not start completely. Kernel fallback does not undo userspace.
+See /var/log/jmsc200a-update.log and the before-update snapshot for recovery.
 EOF
-( cd "$S" && sha256sum boot-ml.img "modules-$REL.tar.gz" RELEASE VERSION update.sh README.txt > SHA256SUMS )
-# the kernel in the image must be the one the modules belong to
-bash -c "cd '$S' && ksz=\$(od -An -tu4 -j8 -N4 boot-ml.img | tr -d ' ') pg=\$(od -An -tu4 -j36 -N4 boot-ml.img | tr -d ' ') &&
-	dd if=boot-ml.img bs=\$pg skip=1 count=\$(( (ksz + pg - 1) / pg )) 2>/dev/null | head -c \$ksz | gzip -dc 2>/dev/null |
-	grep -a -m 1 -q 'Linux version $REL '" || { echo "boot-ml.img does not contain kernel $REL"; exit 1; }
+( cd "$S" && sha256sum boot-ml.img "modules-$REL.tar.gz" RELEASE VERSION update.sh check.sh README.txt files/* > SHA256SUMS )
 mkdir -p "$OUT"
 tar -C "$T" --owner=0 --group=0 --numeric-owner -czf "$OUT/$NAME.tar.gz" "$NAME"
 ( cd "$OUT" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256" && cat "$NAME.tar.gz.sha256" )

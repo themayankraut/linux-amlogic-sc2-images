@@ -1,6 +1,284 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta3 (pre-release, 2026-12-26)
+
+Linux `7.3.9-jmsc200a-b3`, branch `sc2-v7.3.9` of linux-amlogic-sc2, commit
+`f071cbe4f1da17ab1bae30f50fef293fdc812ab3`. 167 kernel commits since beta2 (tag
+`sc2-v7.3.9-v5.3`): 104 files changed, 23,414 lines added.
+
+| Download | Size |
+|---|---|
+| `jmsc200a-linux-0.1.0-beta3.zip` (server) | 287 MiB |
+| `jmsc200a-linux-desktop-0.1.0-beta3.zip` (Desktop) | added later |
+
+The SHA-256 of each download is in the `.sha256` file next to it and in the
+release notes (a checksum cannot be written into the file it checks).
+
+**For the Jio JMSC200A only.** Do not install it on other JMS models (see the
+README warning).
+
+**Two downloads of the same beta3.** The **server image**
+(`jmsc200a-linux-0.1.0-beta3.zip`) comes first. The **Desktop image**
+(`jmsc200a-linux-desktop-0.1.0-beta3.zip`) is added to this release later,
+after its video playback fix (mpv and Firefox) and a test on the author's
+screen. Both have the same kernel, installer and rescue system.
+
+**Testers wanted.** This is a beta. We skipped the planned 2-hour combined
+stress run before release: people who install beta3 are the testers. Most
+features below were tested on the author's box; the ones marked *pending*
+or *needs testers* were not, and may not work. Please report what you see.
+
+**Coming from beta2?** Do a fresh installation: copy your files off, return
+the box to stock Android with your old backup, then install beta3. The beta2
+update tool cannot replace the device tree that the bootloader loads, and
+beta3 needs a new one. The installer needs root access in Android again;
+getting it is up to you. See
+[docs/UPDATES.md](docs/UPDATES.md#beta2-to-beta3).
+
+How to read the marks:
+
+- *Tested on the box*: seen or measured on the author's JMSC200A.
+- *Tested with a simulated screen/receiver*: the box was checked with a
+  made-up TV or receiver description (EDID). The box sends the right
+  signals, but no real TV or receiver has confirmed it.
+- *Needs testers*: we don't have the hardware to prove it.
+- *Pending*: built, but not yet run on the box, or still being tested.
+  Treat it as unknown.
+
+### Speed
+
+- **Faster CPU:** up to 2.0 GHz (was 1.5 GHz), with the voltage table of the
+  stock firmware for this chip. 10-minute full-load run at 2004 MHz, peak
+  55.6 °C. *Tested on the box.*
+- **13 CPU steps from 100 to 2004 MHz, new ones at 1.2 and 1.4 GHz, and a
+  CPU cluster bus (DSU) that scales with the CPU:** like the stock firmware.
+  A new CPU frequency driver picks the voltages for the chip's speed bin
+  (bins 2 and 3), and if a clock change fails the CPU falls back to a safe
+  speed. Every step ran 60 s of checksummed full load; 1847 speed changes,
+  all correct. *Tested on the box.*
+- **Optional 2.1 GHz boost:** off by default, so the top speed stays 2.0 GHz.
+  One command turns it on, see
+  [docs/INSTALL.md](docs/INSTALL.md#optional-21-ghz-cpu-boost). The firmware
+  accepts the speed; 20-minute stress test (2902 checks), 30-minute soak
+  (8714 checks, peak 65.6 °C) and voltage margin test passed (stable at
+  1020.2 mV, 28 mV below the step's 1049 mV). Turning it off again needs a
+  restart (delete the file, then reboot). *Tested on the box.*
+- **Calmer CPU frequency handling:** the governor changes the speed at most
+  every 20 ms (`/etc/tmpfiles.d/jmsc200a-cpufreq.conf`). Faster eMMC reads
+  and far fewer speed changes. *Tested on the box.*
+- **Faster storage:** the internal eMMC runs in HS400 mode, like Android.
+  Reads measured at about 150-188 MB/s depending on the test (was about
+  120 MB/s). *Tested on the box.*
+- **GPU:** Mesa from Debian trixie-backports (26.x); the Mesa 25.0.7 in
+  Debian 13 hangs this GPU. The GPU also uses the stock firmware's top step,
+  846 MHz. This step comes from a separate clock generator (the GP0 PLL),
+  which the kernel now starts the way Amlogic's own kernel does and keeps
+  running. Without that fix the GPU lost its clock when it slowed down
+  after drawing, and the box froze a few seconds after the desktop went
+  idle (found on a second box during release testing). With the fix:
+  300 busy/idle cycles at up to 846 MHz on that box and 150 on the
+  author's first box without a single error, plus 150 cycles together with
+  full load on all four CPU cores. *Tested on the box* (two boxes). The
+  800 MHz step now really runs at 800 MHz (before, a 1 Hz rounding detail
+  in the device tree made it run slower); measured 799.9 MHz, and 150 and
+  139 busy/idle cycles with 800 MHz as the top step on the two boxes without an
+  error. *Tested on the box.*
+
+### Video playback
+
+- **Hardware video decoding:** H.264, HEVC (8 and 10 bit), VP9 (profile 0
+  and 2), AV1, MPEG-2 and MJPEG run on the video decoder, not the CPU
+  (`/dev/video0`). Pictures compared with software decoding. Decoding alone
+  is fast enough for 4K with HEVC, VP9 and AV1. *Tested on the box* (test
+  clips, GStreamer).
+- **4K H.264 at full speed:** the decoder now works on its own queue, so the
+  player can prepare the next picture while the current one is decoded.
+  4K30 H.264 plays steadily at 29.97 fps with no dropped frames in our test
+  player (frames straight to the screen, as Kodi does); FFmpeg (v4l2-request)
+  decodes up to 34.7 fps. Pictures are bit-exact with software decoding on
+  all test clips. *Tested on the box.*
+- **Video straight to the screen (zero-copy):** decoded frames go to a video
+  plane without a copy through the CPU. 720p and 1080p play at full frame
+  rate in our test player; 4K60 HEVC plays at 59.9 fps with no dropped
+  frames, both with 1080p output and at native 4K. *Tested on the box.* Kodi
+  uses this same V4L2 path; mpv and Firefox use VA-API, whose HEVC fix is
+  still being finished for the Desktop image. Kodi, mpv and Firefox
+  themselves on the box: *Pending* (Desktop image test).
+- **GStreamer fix:** Debian 13's GStreamer 1.26.2 copied every 1080p HEVC
+  frame through the CPU. The images include the upstream fix (from 1.26.5).
+- **Decoder firmware from your own box:** the decoder needs Amlogic
+  microcode and a small secure-world helper. Linux copies both from the
+  box's own Android vendor partition (read-only). Nothing non-free is
+  shipped. See [docs/FIRMWARE.md](docs/FIRMWARE.md#video-decoder). The
+  copies match Android's files byte for byte; the secure firmware (OP-TEE)
+  and the decoder start, and VA-API (`vainfo`) lists all decoder profiles.
+  *Tested on the box.*
+- **MPEG-4 Part 2 (DivX, Xvid)** stays on the CPU (see Known limitations).
+
+### Display
+
+- **4K and 4096x2160:** 3840x2160 and 4096x2160 up to 60 Hz; 4K60 in YUV
+  4:2:0 when the TV needs it. A clock bug that stopped 4K at 50/60 Hz is
+  fixed. *Tested with a simulated screen* (4K output and clocks checked on
+  the box). *Needs testers* with a real 4K TV.
+- **HDR10, HLG and 10-bit colour:** the box sends the HDR signalling and
+  10-bit colour when an application asks for it; the default stays 8-bit.
+  *Tested with a simulated screen. Needs testers* with a real HDR TV.
+- **VRR / FreeSync:** on FreeSync monitors the refresh rate follows the
+  video or game inside the monitor's range; below the range frames are shown
+  two or three times. While VRR is on the CPU stays at 1 GHz or more, which
+  keeps frame timing even. *Tested on the box* (timing measured with a
+  monitor description). *Needs testers* with a FreeSync monitor.
+- **More modes:** 1080p at 75, 100, 120 and 144 Hz and PC resolutions on
+  monitors that offer them; right colours in these modes. *Tested on the box.*
+- **HDMI switches and TVs waking up:** no more stuck 1024x768 console.
+  *Tested on the box.*
+- **Monitor showing another input at start-up:** some monitors and HDMI
+  switches keep the cable "plugged" while they show another input, but only
+  send their picture modes once the box's input is selected. Before, the
+  desktop then stayed dark until it was restarted. Now the box treats such a
+  screen as not connected until it can read its modes, checks again every
+  few seconds, and the desktop or console appears by itself within about
+  3 seconds of switching the monitor to the box, without logging in again.
+  See [docs/DESKTOP.md](docs/DESKTOP.md). *Tested on the box* with a monitor
+  shared with a PC: started with the monitor on the PC, switched it to the
+  box later, and the desktop appeared by itself, still logged in.
+- **Seamless boot logo:** Linux takes over the bootloader's HDMI picture
+  without restarting the link, so the screen stays on from the logo to the
+  console with no visible blackout; a video recording shows the HDMI signal
+  never drops. No green flash and no second logo. *Tested on the box* (three
+  times).
+
+### Sound
+
+- **HDMI audio:** on by default. 32, 44.1, 48 and 96 kHz, 16 and 24 bit.
+  *Tested on the box* (heard).
+- **Dolby and DTS passthrough:** AC-3, E-AC-3 and DTS, and for AV receivers
+  TrueHD and DTS-HD MA (this is also how Dolby Atmos reaches a receiver).
+  The box sends the right HDMI audio signalling. *Tested with a simulated
+  receiver. Needs testers* with an AV receiver (does it show TrueHD, DTS-HD
+  MA or Atmos?).
+- **Bluetooth codecs:** LDAC, aptX, aptX HD and LC3 through PipeWire; AAC is
+  an optional install (non-free, never in an image). Desktop image.
+  *Needs testers* with Bluetooth headphones that support these codecs.
+
+### Box hardware
+
+- **Pin controller:** the box now uses the kernel's newer Amlogic A4 pin
+  driver; every pin setting matches the old driver. GPIO numbers are now per
+  bank (scripts with fixed GPIO numbers need updating). *Tested on the box.*
+- **eMMC, Wi-Fi, Bluetooth, Ethernet:** re-tested with the new pin driver.
+  *Tested on the box.*
+- **Front LED:** green heartbeat while Linux starts, green steady when
+  running, fast green blink during updates, red slow blink in the rescue
+  system, red fast blink after a crash, red steady after a clean shutdown.
+  A new service sets these states. *Tested on the box.*
+- **Reset pinhole:** a short press does nothing (the LED blinks once).
+  Holding it 5 s or more restarts into the rescue system, only after a
+  confirmed start and never during an update. The key itself is *tested on
+  the box*; short, medium (2-5 s, ignored) and long presses, the update
+  block and the rescue restart were *tested on the box with a simulated
+  button press*.
+- **Crypto engine:** hardware AES engine (ECB/CBC) supported; slower than
+  the CPU's AES instructions, so the kernel uses it only when asked for it
+  by name. Also fixes a mainline bug with large requests. *Tested on the box.*
+- **2D accelerator (GE2D):** colour conversion, flips and rotation in
+  hardware; a mainline mix-up of flips and rotations is fixed. *Tested on
+  the box.*
+- **USB:** the blue port is USB 3 (host only). The black port (OTG) is now
+  a normal USB host by default (before it was stuck in device mode and did
+  nothing): a USB stick there is found at USB 2 speed (480 Mb/s) and its
+  partitions show up. *Tested on the box.*
+  `sudo jmsc200a-usb-mode device` turns the black port into a USB network
+  link to a PC (box `10.55.0.1`, SSH over USB); `host` switches back. Read
+  the cable warning in [docs/USB.md](docs/USB.md): the box keeps 5 V on the
+  port, so use a data-only (VBUS-cut) A-to-A cable for the PC link. Device
+  mode and switching back: *Tested on the box* (Windows sees a USB network
+  adapter at high speed, SSH over the cable works; the box runs no DHCP: set
+  `10.55.0.2/24` on the PC or use the IPv6 link-local address). USB 3 at
+  5 Gb/s: *needs testers* (send `lsusb -t` with a USB 3 stick in the blue
+  port; `5000M` means it works; a USB 2 stick works there at 480 Mb/s).
+
+### Desktop image (second download, comes later)
+
+- LXQt on Wayland (labwc) set up for a TV, automatic login (can be turned
+  off), Kodi 22 as a second session, Firefox with hardware video decoding
+  (its media sandbox is turned off for that; switchable), mpv, Showtime,
+  PipeWire with Bluetooth audio. Brave and Widevine are optional installs.
+  Guide: [docs/DESKTOP.md](docs/DESKTOP.md). The image installs and the
+  desktop starts and logs in by itself: *Tested on the box* (full
+  installation on a second, stock box). Video in mpv and Firefox, Kodi and
+  sound in the media apps: *Pending* (author's screen test, after the
+  VA-API fix).
+- `jmsc200a-browser` checks the browsers' repository keys without needing
+  `gpg-agent` (before, `sudo jmsc200a-browser brave` could stop silently).
+  Checked while building the image (Mozilla's key); on the box *pending*
+  with the Desktop test.
+
+### Installer
+
+- **Finds the root access by itself:** adb as root, `rootshell2.jar` (in the
+  installer folder, or already pushed to `/data/local/tmp/` on the box), or
+  Magisk `su`, in this order; if none works it stops and explains the
+  options. `rootshell2.jar` is not included. Getting root is up to you (see
+  [docs/INSTALL.md](docs/INSTALL.md#root-access)). Tested offline with a
+  simulated adb (19 checks). *Tested on the box:* a full installation the
+  way a user does it (Desktop image) on a second, stock box, with
+  `rootshell2.jar` already on the box.
+- **Later updates can replace the device tree:** each kernel now boots with
+  its own device tree (current kernel: 48 MiB, fallback and rescue: 52 MiB).
+  `jmsc200a-kernel install IMG DTB` tries a new kernel and device tree
+  together and the rescue system restores both if they fail, so beta3 to
+  later releases should not need a fresh install like beta2 to beta3 did.
+  `sudo jmsc200a-kernel status` shows `device tree updates: supported`.
+  Tested offline (byte-identical boot settings from both builders, 9
+  install/repair cases). *Tested on the box:* a real kernel and device tree
+  update was confirmed after the two-minute check, and the fallback device
+  tree stayed untouched.
+
+### Upstream
+
+Many of the kernel changes for this box have been sent to the Linux kernel mailing
+lists and are under review; maintainers have acked some of them. None are
+merged into mainline Linux yet. Until they are, the kernel comes from this
+project.
+
+### Known limitations
+
+- **MPEG-4 Part 2 (DivX, Xvid)** is decoded on the CPU.
+- **Dolby Atmos** only by passthrough to a receiver or soundbar; the box does
+  not decode Atmos itself.
+- **Streaming DRM:** Widevine L3 only, in Brave only, usually up to 720p
+  (depends on the service). No Widevine L1 (Netflix, Prime Video, Disney+ in
+  HD/4K): that needs Android's closed parts and per-device certification.
+- **No Dolby Vision** (needs Amlogic's licensed hardware path).
+- **Not in beta3, planned for beta4:** deep idle states (cpuidle),
+  suspend/resume, IR remote, HDMI-CEC, hardware video encoders, hardware
+  deinterlacer, keeping the boot logo itself on screen until the console
+  draws (cosmetic), and a faster path for GStreamer players that copy each
+  frame through the CPU (4K H.264 is slower there than in players that show
+  frames straight on the screen).
+- **Closing a program that draws with the GPU** can log GPU errors
+  ("Unhandled Page fault", "JOB_BUS_FAULT", "gpu sched timeout") and pause
+  the screen for up to half a second. This is a known bug in Mesa 26.1 (it
+  frees memory while the GPU is still finishing the last picture); the GPU
+  recovers by itself. In mpv the Desktop image avoids it by default
+  (`opengl-glfinish=yes` in the default mpv settings, see
+  [docs/DESKTOP.md](docs/DESKTOP.md#video-players)); other OpenGL programs
+  (Kodi, Firefox) may still show it. Fixed properly in Mesa 26.3; planned
+  for beta4 (newer Mesa, two small kernel fixes). The mpv setting was measured on
+  the box: no GPU errors when mpv closes, and no extra dropped frames with
+  hardware-decoded 1080p and 4K video (H.264, VP9). *Tested on the box.*
+- Vulkan is experimental and off by default; OpenGL ES 3.1 is supported.
+- Only the `_b`-active layout has been used on hardware. Tested on the
+  author's units only.
+
+Claude Opus (Anthropic) assisted with the kernel changes, the tests and the
+release preparation.
+
+## 0.1.0-beta2 (pre-release)
+
+Added after the beta2 release (update tool):
 
 - Upgrade installed boxes without reinstalling: `jmsc200a-update` and a
   `jmsc200a-linux-update-VERSION.tar.gz` bundle with the kernel and its
@@ -11,9 +289,9 @@
   contains the same kernel and modules as the beta2 ZIP. On the build
   host, the update script passed its error checks and a full run in a
   copy of the beta1 system; it has not yet been run on a JMSC200A.
-  Claude (Anthropic) assisted with the update tool and guide.
+  Claude Opus (Anthropic) assisted with the update tool and guide.
 
-## 0.1.0-beta2 (pre-release)
+Beta2 release:
 
 - Fix [#3](https://github.com/themayankraut/linux-amlogic-sc2-images/issues/3):
   RTL8822ES can start Wi-Fi when the box supplies only runtime firmware.
@@ -28,7 +306,6 @@
   the internet from a container and served HTTP to a PC through a
   published port. This was a kernel test, not a full beta2 installation.
 - Wi-Fi and Bluetooth disconnect reports remain under investigation.
-  OpenAI assisted with the driver change, testing and release preparation.
 
 - Document the kernel configuration needed for Docker bridge networking
   and published ports, with a pre-packaging check for image builders

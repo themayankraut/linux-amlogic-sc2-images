@@ -586,10 +586,13 @@ out:
 /* Native boot chain: must match tools/env-reference/mknative_env.py exactly. */
 #define ML_READ_SIZE	0x1800000
 #define ML_DTB_OFF	0x3000000
+#define ML_FB_DTB_OFF	0x3400000
 /*
  * Inactive boot partition: 0 = fallback mainline image (the release kernel, used for the rescue
  * system and the third main-system attempt), 24 MiB = current mainline image
- * (kernel updates go here), 48 MiB = device tree. No vendor kernel is used.
+ * (kernel updates go here), 48 MiB = device tree of the current image (updated with it),
+ * 52 MiB = device tree of the fallback image (never updated). Each kernel boots with its own
+ * device tree; if the one read has no valid header, the 48 MiB one is used. No vendor kernel.
  */
 static const char LINUX_BOOT[] =
 	"if test \"${linux_off}\" = \"1\"; then echo linux_boot: off; else "
@@ -713,13 +716,15 @@ bad_parts:
 		goto out;
 	}
 	snprintf(mainline_boot, sizeof mainline_boot,
-		 "if store read ${dtb_mem_addr} %s %#x 0x40000; then "
+		 "setenv linux_dtb %#x; if test \"${linux_img}\" = \"0x0\"; then setenv linux_dtb %#x; fi; "
+		 "if store read ${dtb_mem_addr} %s ${linux_dtb} 0x40000; then "
+		 "if fdt addr ${dtb_mem_addr}; then else store read ${dtb_mem_addr} %s %#x 0x40000; fi; "
 		 "if store read ${loadaddr_kernel} %s ${linux_img} %#x; then "
 		 "fdt addr ${dtb_mem_addr}; "
 		 "setenv bootargs ${ml_args} ${ml_parts} mac=${mac} ${linux_root} jboot=%s linux_tries=${linux_tries}; "
 		 "bootm ${loadaddr_kernel}; fi; fi; "
 		 "echo mainline_boot: returned, reloading vendor dtb; run common_dtb_load; run storeargs;",
-		 boot, ML_DTB_OFF, boot, ML_READ_SIZE, boot);
+		 ML_DTB_OFF, ML_FB_DTB_OFF, boot, boot, ML_DTB_OFF, boot, ML_READ_SIZE, boot);
 	if (memcmp(c[0].buf, c[1].buf, COPY_SIZE)) {
 		const char *lock0 = get(&c[0], "lock");
 

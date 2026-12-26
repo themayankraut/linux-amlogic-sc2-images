@@ -1,4 +1,10 @@
-# Wi-Fi and Bluetooth firmware
+# Firmware from your box
+
+Some parts of the JMSC200A need firmware that this project may not redistribute. Your box's own
+Android has it, so it is copied from there and never leaves the box: Wi-Fi and Bluetooth (below)
+and, from beta3, the [video decoder](#video-decoder).
+
+## Wi-Fi and Bluetooth firmware
 
 The JMSC200A's Wi-Fi/Bluetooth chip, a Realtek RTL8822ES, runs firmware supplied by Realtek. Linux
 loads these files:
@@ -39,3 +45,30 @@ Once Realtek's firmware is in Debian's firmware package, that package takes over
 be removed.
 
 Do not share these files or post them online: they are Realtek's and come with your box.
+
+## Video decoder
+
+From beta3 the hardware video decoder needs two more files from Amlogic, which are not
+redistributable either: the decoder microcode and a small helper for the secure firmware (a
+"trusted application", TA) that loads it.
+
+| File on Linux | Copied from Android's vendor partition |
+|---|---|
+| `/lib/firmware/video_ucode.bin` | `/vendor/lib/firmware/video/video_ucode.bin` |
+| `/lib/optee_armtz/<uuid>.ta` | `/vendor/lib/teetz/<uuid>.ta` |
+
+`jmsc200a-vendorfw.service` copies them when they are missing. It reads Android's vendor
+partition **read-only**; nothing in Android is changed. The files stay on your box.
+
+The secure firmware keeps its own data in the eMMC's protected RPMB area, as it does under
+Android, and may write there while the decoder is used.
+
+The service runs at start-up only while one of the two files is missing. If it cannot copy them
+(for example Android's vendor partition is gone), Linux still starts normally, only without the
+hardware video decoder; the reason is in `journalctl -u jmsc200a-vendorfw`. To run the copy again
+after deleting a damaged file: `sudo systemctl start jmsc200a-vendorfw`, then restart the box.
+
+The copy service is *tested on the box*: both copies match Android's files byte for byte, and the
+secure firmware and the decoder start with them.
+
+Do not share these files: they are Amlogic's and come with your box.

@@ -1,0 +1,15 @@
+{
+  "policies": {
+    "DisableAppUpdate": true,
+    "Preferences": {
+      "media.ffmpeg.vaapi.enabled": { "Value": true, "Status": "default" },
+      "media.hardware-video-decoding.enabled": { "Value": true, "Status": "default" },
+      "media.hardware-video-decoding.force-enabled": { "Value": true, "Status": "default" },
+      "widget.dmabuf.force-enabled": { "Value": true, "Status": "default" },
+      "layout.css.devPixelsPerPx": { "Value": "1.25", "Status": "default" },
+      "media.gmp-widevinecdm.version": { "Value": "system-installed", "Status": "default" },
+      "media.gmp-widevinecdm.autoupdate": { "Value": false, "Status": "default" },
+      "media.eme.enabled": { "Value": true, "Status": "default" }
+    }
+  }
+}

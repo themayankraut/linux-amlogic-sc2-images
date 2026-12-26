@@ -1,0 +1,15 @@
+[Unit]
+Description=Apply the saved OTG USB port mode (jmsc200a-usb-mode: host or USB network)
+Documentation=file:/usr/local/sbin/jmsc200a-usb-mode
+After=systemd-modules-load.service sys-kernel-config.mount
+# never delays the network: in device mode NetworkManager ignores usb0 and this
+# unit sets the address itself (waits at most 20 s each for the USB modules)
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/jmsc200a-usb-mode apply
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

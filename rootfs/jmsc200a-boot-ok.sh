@@ -32,14 +32,29 @@ if [ -b /dev/cache ]; then
 			echo "jmsc200a-boot-ok: trial not booted; leaving it for rescue on restart"
 			exit 1
 		fi
-		read -r want_md want_sz < "$D/kernel-trial"
+		read -r want_md want_sz want_dmd want_dsz < "$D/kernel-trial"
 		cur_md=$(dd if=/dev/jmsc200a-boot bs=1M skip=24 count=25 2>/dev/null | head -c "${want_sz:-0}" | md5sum | cut -d' ' -f1)
-		if [ -n "${want_md:-}" ] && [ "$cur_md" = "$want_md" ] && [ -f "$D/trial.img" ] &&
+		# a trial device tree (4-field marker) must be the one at 48 MiB as well
+		dt_ok=1
+		if [ -n "${want_dmd:-}" ]; then
+			cur_dmd=$(dd if=/dev/jmsc200a-boot bs=1M skip=48 count=1 2>/dev/null | head -c "${want_dsz:-0}" | md5sum | cut -d' ' -f1)
+			if [ "$cur_dmd" != "$want_dmd" ] || [ ! -f "$D/trial.dtb" ] ||
+			   [ "$(md5sum < "$D/trial.dtb" | cut -d' ' -f1)" != "$want_dmd" ]; then
+				dt_ok=0
+			fi
+		fi
+		if [ -n "${want_md:-}" ] && [ "$cur_md" = "$want_md" ] && [ -f "$D/trial.img" ] && [ $dt_ok = 1 ] &&
 		   [ "$(md5sum < "$D/trial.img" | cut -d' ' -f1)" = "$want_md" ]; then
+			if [ -n "${want_dmd:-}" ] && ! { cp "$D/trial.dtb" "$D/good-kernel/fire.dtb.new" && sync &&
+			   mv "$D/good-kernel/fire.dtb.new" "$D/good-kernel/fire.dtb" && sync; }; then
+				echo "jmsc200a-boot-ok: could not save the confirmed trial device tree"
+				exit 1
+			fi
 			if cp "$D/trial.img" "$D/good-kernel/boot-ml.img.new" && sync && \
 			   mv "$D/good-kernel/boot-ml.img.new" "$D/good-kernel/boot-ml.img" && sync; then
 				echo "jmsc200a-boot-ok: trial kernel $want_md confirmed as the good kernel"
-				rm -f "$D/kernel-trial" "$D/trial.img"
+				[ -z "${want_dmd:-}" ] || echo "jmsc200a-boot-ok: trial device tree $want_dmd confirmed with it"
+				rm -f "$D/kernel-trial" "$D/trial.img" "$D/trial.dtb"
 				sync
 			else
 				echo "jmsc200a-boot-ok: could not save the confirmed trial kernel"

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Kodi
+Comment=Media center for the TV (hardware video decoding)
+Exec=/usr/local/bin/jmsc200a-kodi-session
+TryExec=/usr/local/bin/jmsc200a-kodi-session
+Type=Application
+DesktopNames=Kodi

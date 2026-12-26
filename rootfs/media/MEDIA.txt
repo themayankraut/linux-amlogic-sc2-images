@@ -1,0 +1,76 @@
+Video and audio on the JMSC200A (desktop image)
+================================================
+
+The box decodes H.264, HEVC (8/10-bit), VP9 (profile 0/2), AV1, MPEG-2 and
+MJPEG (limited range) in hardware (/dev/video0, driver aml-vdec-drv). 10-bit
+video is shown as 8-bit.
+Three ways reach the decoder:
+
+1. GStreamer (no setup): its V4L2 stateless decoders (v4l2slh264dec,
+   v4l2slh265dec, v4l2slvp9dec, v4l2slav1dec, v4l2slmpeg2dec) rank above
+   the software decoders, so GStreamer players use them automatically:
+   Showtime ("Video Player"), Clapper, Totem, gst-play-1.0.
+     gst-play-1.0 file.mkv
+     GST_DEBUG=v4l2*:3 gst-play-1.0 file.mkv     (shows the decoder in use)
+
+2. VA-API (libva-v4l2-request, LIBVA_DRIVER_NAME=v4l2_request is set for
+   all sessions): mpv, Firefox, Brave, ffmpeg.
+     vainfo                                       (lists the profiles)
+     mpv --hwdec=vaapi file.mkv                   ("Using hardware decoding (vaapi)")
+     ffmpeg -hwaccel vaapi -i file.mkv -f null -
+   Firefox (Mozilla's package, preset by /etc/firefox/policies): about:support,
+   "Media" section, "Hardware video decoding". Brave (optional,
+   "sudo jmsc200a-browser brave"): brave://gpu and brave://media-internals.
+
+   Firefox security trade-off: Firefox decodes video in a sandboxed process
+   (RDD) whose sandbox does not yet allow the decoder's /dev/media* device
+   (Mozilla bug 2080696). This image turns that one sandbox off
+   (MOZ_DISABLE_RDD_SANDBOX=1) so Firefox can decode in hardware. Firefox's
+   other sandboxes (content, GPU, sockets) stay on, but a flaw in Firefox's
+   video decoding code is no longer contained. To keep the sandbox and
+   decode in software instead:
+     sudo jmsc200a-browser firefox-sandbox on       (back: ... off)
+     jmsc200a-browser firefox-sandbox status
+   Log out and in again after a change.
+
+3. Kodi (session "Kodi" at the login screen): its own FFmpeg with the V4L2
+   request hwaccel shows decoded frames directly on a video plane.
+   Settings > Player > Videos: "Allow using DRM PRIME decoder" (on),
+   "PRIME render method": Direct to plane.
+
+Some VP9 streams (backward adaptation without frame-parallel mode) are
+refused by the hardware and need a software decoder; mpv and Kodi switch
+automatically, GStreamer players may stop with an error.
+
+Bluetooth audio
+---------------
+PipeWire with LDAC, aptX, aptX HD, LC3, Opus, SBC-XQ and SBC. Pair with the
+desktop's Bluetooth applet or "bluetoothctl"; the codec in use:
+     wpctl status ; pactl list cards | grep -i codec
+LDAC runs in adaptive mode (Wi-Fi and Bluetooth share one radio).
+AAC (e.g. for AirPods) is not included: its encoder library (Fraunhofer FDK
+AAC) is non-free. Optional, after reading its license:
+     sudo jmsc200a-bt-aac install jmsc200a-pipewire-bt-aac_<version>_arm64.deb
+(the plugin .deb is a separate download of the release; remove: sudo jmsc200a-bt-aac remove)
+
+HDMI audio passthrough (AV receiver)
+------------------------------------
+"hdmi:CARD=JMSC200A" (and "iec958:") set the HDMI channel status, so
+compressed audio reaches the receiver untouched: AC-3, E-AC-3 and DTS at 48
+or 192 kHz, TrueHD and DTS-HD MA as 8-channel 192 kHz HBR.
+  Kodi: Settings > System > Audio: "Allow passthrough" (off by default),
+        then tick the formats your receiver supports.
+  mpv:  mpv --ao=alsa --audio-device=alsa/hdmi:CARD=JMSC200A,DEV=0 \
+            --audio-spdif=ac3,eac3,dts,dts-hd,truehd file.mkv
+        (or --ao=pipewire: the HDMI output offers these formats)
+  What the receiver supports: cat /proc/asound/card0/eld#5
+
+DRM-protected streaming (Widevine)
+----------------------------------
+Not included (Google's license forbids redistribution). On request it is
+fetched from Google for Brave (Firefox for Linux arm64 has no Widevine
+support yet):
+     sudo jmsc200a-browser brave
+     sudo jmsc200a-widevine install
+     then brave://settings/extensions > Widevine: on, restart Brave
+Linux gets Widevine L3: usually up to 720p (service dependent).

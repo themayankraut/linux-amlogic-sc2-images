@@ -6,7 +6,8 @@
 param(
 	[string]$Serial = "",
 	[string]$RootJar = "",
-	[ValidateSet("", "install", "check", "restore", "diagnose")][string]$Action = ""
+	[ValidateSet("", "install", "check", "restore", "diagnose")][string]$Action = "",
+	[switch]$DryRun = $false
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 2
@@ -154,15 +155,41 @@ function Find-Root {
 	Head "Root access"
 	$o = (Adb shell id -u | Select-Object -First 1).Trim()
 	if ($o -eq "0") { $script:RootMode = "direct"; Ok "adb runs as root"; return }
-	$o = (Adb shell "su -c 'id -u' 2>/dev/null" | Select-Object -First 1)
-	if ($o -and $o.Trim() -eq "0") { $script:RootMode = "su"; Ok "root through su (allow it on the TV if asked)"; return }
+	$jarPath = ""
 	if ($RootJar) {
 		if (-not (Test-Path $RootJar)) { Die "-RootJar file not found: $RootJar" }
-		Adb push $RootJar "/data/local/tmp/jmsc200a-root.jar" | Out-Null
-		$o = (Adb shell "CLASSPATH=/data/local/tmp/jmsc200a-root.jar /system/bin/app_process / RootShell2 -c 'id -u'" | Select-Object -First 1)
-		if ($o -and $o.Trim() -eq "0") { $script:RootMode = "jar"; Ok "root through $RootJar"; return }
+		$jarPath = $RootJar
+	} elseif (Test-Path "$Here\rootshell2.jar") {
+		$jarPath = "$Here\rootshell2.jar"
 	}
-	Die "no root access. The box must already be unlocked and rooted (adb as root, or su). This project does not cover rooting."
+	if ($jarPath) {
+		Adb push $jarPath "/data/local/tmp/jmsc200a-root.jar" | Out-Null
+		$o = (Adb shell "CLASSPATH=/data/local/tmp/jmsc200a-root.jar /system/bin/app_process / RootShell2 -c 'id -u'" | Select-Object -First 1)
+		if ($o -and $o.Trim() -eq "0") { $script:RootMode = "jar"; Ok "root through rootshell2.jar"; return }
+		Warn "rootshell2.jar found but did not provide root"
+	} else {
+		$o = (Adb shell "[ -f /data/local/tmp/rootshell2.jar ] && echo found" | Select-Object -First 1)
+		if ($o -and $o.Trim() -eq "found") {
+			Adb shell "cp /data/local/tmp/rootshell2.jar /data/local/tmp/jmsc200a-root.jar" | Out-Null
+			$o = (Adb shell "CLASSPATH=/data/local/tmp/jmsc200a-root.jar /system/bin/app_process / RootShell2 -c 'id -u'" | Select-Object -First 1)
+			if ($o -and $o.Trim() -eq "0") { $script:RootMode = "jar"; Ok "root through rootshell2.jar (on device)"; return }
+			Warn "rootshell2.jar found on device but did not provide root"
+		}
+	}
+	$o = (Adb shell "su -c 'id -u' 2>/dev/null" | Select-Object -First 1)
+	if ($o -and $o.Trim() -eq "0") { $script:RootMode = "su"; Ok "root through su (Magisk)"; return }
+	Say ""
+	Say "  No root access. The installer needs administrative (root) access on the box."
+	Say "  Two methods are supported (set up one of them before running the installer):"
+	Say ""
+	Say "  Option A: rootshell2.jar"
+	Say "    Place rootshell2.jar in the installer folder (next to install.bat),"
+	Say "    or push it to the box: adb push rootshell2.jar /data/local/tmp/"
+	Say ""
+	Say "  Option B: Magisk"
+	Say "    Install Magisk on the box and allow root access when prompted on the TV."
+	Say "    The installer uses 'su' for root."
+	Die "no root access (see the two options above)"
 }
 
 function Invoke-Root([string]$Script, [switch]$Quiet) {
@@ -560,6 +587,11 @@ function Step-Restore {
 # ---------------------------------------------------------------- main
 Say "JMSC200A Linux installer, version $Version" "Cyan"
 Say "Log: $LogFile"
+if ($DryRun) {
+	Get-Adb; Select-Box; Find-Root
+	Say ""; Say "Dry run complete. Detected root mode: $($script:RootMode)" "Green"
+	exit 0
+}
 if (-not $Action) {
 	Show-Warning
 	Say ""

@@ -1,0 +1,4 @@
+# Front LED: show the state of this boot as soon as the LED driver is there
+# (main system: green heartbeat until the boot is confirmed; rescue system:
+# red slow blink). See /usr/local/sbin/jmsc200a-led.
+ACTION=="add", SUBSYSTEM=="leds", KERNEL=="green:status|red:standby", RUN+="/usr/local/sbin/jmsc200a-led apply"

@@ -21,14 +21,69 @@ Avoid:
 
 ## Upgrading an installed box to a new release
 
-You do not need to reinstall to get a new kernel. Each release from 0.1.0-beta2 on has an
-update bundle next to the installer ZIP:
+Normally you do not need to reinstall to get a new kernel (**beta2 to beta3 is the exception**,
+see [Beta2 to beta3](#beta2-to-beta3)). Releases that can be installed as an update have an
+update bundle next to the installer ZIP (0.1.0-beta2 had one; **0.1.0-beta3 has none**, because
+beta2 to beta3 is a fresh installation):
 
 - `jmsc200a-linux-update-VERSION.tar.gz`: the kernel (`boot-ml.img`) and its modules
 - `jmsc200a-linux-update-VERSION.tar.gz.sha256`: its checksum
 
-The bundle updates the kernel and its modules only. Your files, settings, installed packages and
-Wi-Fi/Bluetooth firmware stay as they are. Debian packages are updated separately with `apt`.
+**From beta3 on, updates can also replace the device tree.** A beta3 installation gives each
+kernel its own device tree: the new kernel and its new device tree are tried together, and if
+they do not start completely, the rescue system puts both old ones back. The fallback kernel
+keeps the device tree it was installed with. So the beta2-to-beta3 reinstall should not be
+needed again for later releases. `sudo jmsc200a-kernel status` shows
+`device tree updates: supported` on such an installation. *Tested on the box:* a real kernel and
+device tree update was confirmed after the two-minute check, and the fallback device tree stayed
+untouched. See [Kernel updates](#kernel-updates) for the command.
+
+### Beta2 to beta3
+
+> [!IMPORTANT]
+> **Beta2 to beta3 is a fresh installation.** There is no beta3 update bundle.
+
+The update tool replaces only the kernel image.
+The bootloader loads a separate device tree (the description of the box's hardware) that the
+current, fallback and rescue kernels all share, and the update cannot safely replace it. Beta3
+needs a new device tree for the video decoder, LED, pinhole, USB and other parts, so a beta3
+kernel with the beta2 device tree would be missing them.
+
+A fresh installation erases Linux on the box, including `/home`. Before you start:
+
+1. Copy everything you want to keep off the box (for example with `scp` or `rsync`).
+2. Keep your installer folder and the backup from the original installation.
+3. Return the box to Android: run your old installer, choose **3) Return to stock Android** and
+   use the original backup ([RECOVERY.md](RECOVERY.md)).
+4. Make sure root access works in Android again (adb as root, `rootshell2.jar` or Magisk `su`).
+   **Getting root is up to you**; see [Root access](INSTALL.md#root-access).
+5. Install beta3 with the beta3 ZIP as described in [INSTALL.md](INSTALL.md), choosing
+   **1) Install Linux**. The installer makes a new backup.
+
+The rest of this section describes a beta2-to-beta3 update bundle that was built for testing only.
+It is not published and is not a supported way from beta2 to beta3.
+
+The beta2 bundle updates only the kernel and modules. **Beta2 to beta3 Server** also
+installs board services, HDMI audio and WirePlumber configuration, the CPU rate
+limit, a Mesa backports preference, the OTG USB port tool `jmsc200a-usb-mode`
+(port starts as a host; see [USB.md](USB.md)) and missing Debian dependencies (Internet required).
+Right after the update, and again on the next boot while either decoder file is
+missing, `jmsc200a-vendorfw` reads the Android vendor partition read-only. With
+`libva2` present (or `--media`) the VA-API driver is selected system-wide
+(`/etc/environment.d/50-jmsc200a-vaapi.conf`). OP-TEE can write authenticated RPMB data
+through the non-emulating supplicant.
+
+For tests only: use the steps below with `0.1.0-beta3` in place of `0.1.0-beta2`, starting from
+`uname -r` = `7.3.9-jmsc200a`. The result should be `7.3.9-jmsc200a-b3`.
+The updater adds the VA-API driver if `libva2` is installed and the HEVC crop fix
+for existing GStreamer plugins-bad before 1.26.5. To add both stacks on a bare
+server use `sudo ./update.sh --media` instead (allow at least 1 GiB free).
+
+If the updater fails, check `/var/log/jmsc200a-update.log` and kernel status
+before rebooting. The updater restores replaced board files and module trees on
+installation errors. Debian package changes may remain. Automatic kernel
+fallback after a failed boot leaves userspace in place. Use the `before-update`
+snapshot for userspace rollback **only after the previous kernel is restored**.
 
 ### Before you start
 
@@ -97,23 +152,27 @@ is the lower-level tool it uses:
 
 ```
 sudo jmsc200a-kernel status
-sudo jmsc200a-kernel install /path/to/boot-ml.img
+sudo jmsc200a-kernel install /path/to/boot-ml.img                # kernel only
+sudo jmsc200a-kernel install /path/to/boot-ml.img /path/to/fire.dtb   # kernel and device tree (beta3 and later)
 sudo reboot
 ```
 
 Use `jmsc200a-kernel install` on its own only for a `boot-ml.img` whose modules are already in
 `/lib/modules/<release>`.
 
-`install` checks the image, saves it on `cache` as a trial and writes it to the inactive boot partition. On the next
-restart:
+`install` checks the image (and the device tree, if given), saves it on `cache` as a trial and
+writes it to the inactive boot partition. On the next restart:
 
-1. the new kernel boots;
+1. the new kernel boots (with the new device tree, if given);
 2. after multi-user mode and at least two minutes of uptime on the trial kernel, it
-   becomes the **good kernel** (copy on `cache`). Check with `sudo jmsc200a-kernel status`;
+   becomes the **good kernel** (copy on `cache`), together with its device tree. Check with
+   `sudo jmsc200a-kernel status`;
 3. if it does not, the next power-cycles use the fallback kernel and then the rescue system, which
-   puts the good kernel back into that partition, resets the boot counter and restarts.
+   puts the good kernel and its device tree back into that partition, resets the boot counter and
+   restarts.
 
-So there is always a kernel known to work on your box.
+So there is always a kernel known to work on your box. The fallback kernel and its own device tree
+are never changed by an update. On a beta2 installation `install` refuses a device tree.
 
 ## Snapshots
 

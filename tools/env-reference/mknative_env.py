@@ -52,14 +52,18 @@ LINUX_BOOT = (
 )
 
 # Inactive boot partition: 0 = fallback mainline image (release kernel; rescue system and third
-# main-system attempt), 24 MiB = current mainline image, 48 MiB = device tree.
+# main-system attempt), 24 MiB = current mainline image, 48 MiB = device tree of the current
+# image (updated with it), 52 MiB = device tree of the fallback image (never updated).
 ML_DTB_OFF = 0x3000000
+ML_FB_DTB_OFF = 0x3400000
 ML_ARGS = ("console=ttyS0,921600n8 rw panic=10 loglevel=7 clk_ignore_unused pd_ignore_unused "
            "coherent_pool=2M softlockup_panic=1 hardlockup_panic=1 "
            "sysctl.kernel.panic_on_rcu_stall=1 "
            "jkernel=mainline")
 MAINLINE_BOOT = (
-    f'if store read ${{dtb_mem_addr}} @BOOT@ {ML_DTB_OFF:#x} 0x40000; then '
+    f'setenv linux_dtb {ML_DTB_OFF:#x}; if test "${{linux_img}}" = "0x0"; then setenv linux_dtb {ML_FB_DTB_OFF:#x}; fi; '
+    'if store read ${dtb_mem_addr} @BOOT@ ${linux_dtb} 0x40000; then '
+    f'if fdt addr ${{dtb_mem_addr}}; then else store read ${{dtb_mem_addr}} @BOOT@ {ML_DTB_OFF:#x} 0x40000; fi; '
     f'if store read ${{loadaddr_kernel}} @BOOT@ ${{linux_img}} {READ_SIZE:#x}; then '
     'fdt addr ${dtb_mem_addr}; '
     'setenv bootargs ${ml_args} ${ml_parts} mac=${mac} ${linux_root} jboot=@BOOT@ linux_tries=${linux_tries}; '

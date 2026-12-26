@@ -1,0 +1,5 @@
+# Mesa 25.0.7 in Debian 13 hangs the Mali-G31 GPU of the JMSC200A (Panfrost);
+# Mesa 26 from trixie-backports does not. Take only Mesa from backports.
+Package: src:mesa
+Pin: release n=trixie-backports
+Pin-Priority: 500

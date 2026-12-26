@@ -6,3 +6,5 @@ ConditionPathExists=!/run/jmsc200a-boot-ok
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/jmsc200a-boot-ok
+# front LED: green heartbeat -> green steady once the boot is confirmed
+ExecStartPost=-/usr/local/sbin/jmsc200a-led apply

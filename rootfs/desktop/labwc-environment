@@ -1,0 +1,8 @@
+# labwc environment of the JMSC200A desktop (~/.config/labwc/environment)
+# Larger pointer for TV distance
+XCURSOR_THEME=breeze_cursors
+XCURSOR_SIZE=36
+XKB_DEFAULT_LAYOUT=us
+# GTK and Qt programs on Wayland, Firefox with VA-API dma-bufs
+MOZ_ENABLE_WAYLAND=1
+QT_QPA_PLATFORM=wayland;xcb

@@ -28,6 +28,17 @@ rm -rf "$REPO"; mkdir -p "$REPO"
 ( cd "$SRC" && tar --exclude=.git -cf - . ) | tar -C "$REPO" -xf -
 find "$REPO" -type f \( -name '*.sh' -o -name '*.service' -o -name '*.timer' -o -name '*.conf' -o -name '*.c' \
 	-o -name '*.py' -o -name init -o -name MODES -o -name modules.order \) -exec sed -i 's/\r$//' {} +
+# never ship a script with a syntax error (box scripts, installer, initramfs init)
+bad=0
+for f in "$REPO"/rootfs/*.sh "$REPO"/rootfs/*/*.sh "$REPO"/installer/box/*.sh "$REPO"/installer/install.sh \
+	"$REPO"/build/*.sh "$REPO"/tools/initramfs/mainline/init; do
+	[ -f "$f" ] || continue
+	bash -n "$f" || { echo "SYNTAX ERROR: ${f#"$REPO"/}"; bad=1; }
+done
+for f in "$REPO"/rootfs/*.py; do
+	python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), sys.argv[1])' "$f" || { echo "SYNTAX ERROR: ${f#"$REPO"/}"; bad=1; }
+done
+[ $bad = 0 ] || { echo "refusing to build: fix the syntax errors above"; exit 1; }
 
 log "static arm64 tools"
 CC=aarch64-linux-gnu-gcc
@@ -35,19 +46,94 @@ CF="-O2 -static -s -Wall -Wextra -Werror -std=gnu11"
 $CC $CF -o "$T/jmsc200a-env" "$REPO/tools/jmsc200a-env/jmsc200a-env.c"
 $CC $CF -o "$T/jmsc200a-fw" "$REPO/tools/jmsc200a-fw.c"
 $CC $CF -o "$T/jmsc200a-subvol" "$REPO/tools/jmsc200a-subvol/jmsc200a-subvol.c"
+log "tee-supplicant without RPMB emulation (optee_client, pinned source)"
+DL_DIR="$W/dl" bash "$REPO/build/build-optee-client.sh" "$T"
+# VARIANT=desktop: the same release with LXQt/labwc, media players and Firefox
+# in the main system (build-desktop.sh); unset or "server": unchanged image.
+# DESKTOP_DEBS may hold prebuilt jmsc200a-ffmpeg-v4l2request/jmsc200a-kodi .debs
+# (build-ffmpeg-v4l2request.sh, build-kodi.sh; hours under qemu-user).
+VARIANT=${VARIANT:-server}
+case "$VARIANT" in server|desktop) ;; *) echo "VARIANT must be server or desktop"; exit 1 ;; esac
+DEBS=${UPDATE_DEBS:-${DESKTOP_DEBS:-$W/debs}}
+mkdir -p "$DEBS"; DEBS=$(readlink -f "$DEBS")
+if [ -z "${UPDATE_DEBS:-}" ]; then
+	log "update packages from pinned sources (VA-API driver, GStreamer crop fix)"
+	DL_DIR="$W/dl" bash "$REPO/build/build-libva-v4l2-request.sh" "$W/buildroot" "$DEBS"
+	DL_DIR="$W/dl" bash "$REPO/build/build-gst-v4l2codecs-fix.sh" "$W/buildroot" "$DEBS"
+fi
+if [ "$VARIANT" = desktop ] && ! ls "$DEBS"/jmsc200a-lxqt-wayland-session_*.deb >/dev/null 2>&1; then
+	DL_DIR="$W/dl" bash "$REPO/build/build-lxqt-wayland-session.sh" "$W/buildroot" "$DEBS"
+fi
 
+# ROOTFS_CACHE=DIR (optional): cache the root filesystems after build-rootfs.sh (stage
+# "rootfs", shared by both variants) and after build-desktop.sh (stage "desktop"). A cached
+# stage is restored, its kernel modules are replaced by KERNEL_DIR's and this repository's
+# scripts (and the desktop configuration) are installed again: a new kernel or a script fix
+# does not rerun debootstrap/apt. The key covers what decides the packages (build scripts,
+# apt pin, file names under rootfs/, the desktop .debs). Delete the cache for a full rebuild
+# (Debian package updates, removed files).
+CACHE=${ROOTFS_CACHE:-}
+if [ -n "$CACHE" ]; then mkdir -p "$CACHE"; CACHE=$(readlink -f "$CACHE"); fi
+ckey() {  # stage
+	{
+		cat "$REPO/build/build-rootfs.sh" "$REPO/rootfs/jmsc200a-mesa-backports.pref"
+		(cd "$REPO/rootfs" && find . -type f | LC_ALL=C sort)
+		if [ "$1" = desktop ]; then cat "$REPO/build/build-desktop.sh"; (cd "$DEBS" && sha256sum ./*.deb); fi
+	} | sha256sum | cut -c1-16
+}
+swap_modules() {  # replace /lib/modules in both roots by KERNEL_DIR's modules tar
+	local r md
+	for r in "$W/rootfs/main" "$W/rootfs/rescue"; do
+		md=$r/lib/modules; [ -L "$r/lib" ] && md=$r/usr/lib/modules
+		rm -rf "$md"; mkdir -p "$md"
+		tar -C "$md" -xzf "$(set -- "$K"/modules-*.tar.gz; echo "$1")"
+		log "  $(basename "$r"): modules $(ls "$md" | paste -sd' ')"
+	done
+}
+restore_stage() {  # stage: 0 = restored from the cache
+	local f
+	[ -n "$CACHE" ] || return 1
+	f=$CACHE/$1-$(ckey "$1").tar
+	[ -s "$f" ] || return 1
+	log "root filesystems: cached stage '$1' (${f##*/}): new kernel modules + our scripts"
+	rm -rf "$W/rootfs"; mkdir -p "$W/rootfs"
+	tar -C "$W/rootfs" --numeric-owner --xattrs --xattrs-include='*' --acls -xpf "$f"
+	swap_modules
+	bash "$REPO/build/refresh-scripts.sh" "$REPO" "$T" "$W/rootfs"
+}
+save_stage() {  # stage
+	local f
+	[ -n "$CACHE" ] || return 0
+	f=$CACHE/$1-$(ckey "$1").tar
+	tar -C "$W/rootfs" --numeric-owner --xattrs --xattrs-include='*' --acls -cf "$f.tmp" . && mv "$f.tmp" "$f"
+	log "cached stage '$1' as ${f##*/} ($(du -h "$f" | cut -f1))"
+}
+DESKTOP_DONE=0
 if [ "${REUSE_ROOTFS:-0}" = 1 ] && [ -d "$W/rootfs/main/usr" ] && [ -d "$W/rootfs/rescue/usr" ]; then
 	log "root filesystems: reusing $W/rootfs (REUSE_ROOTFS=1); refreshing our scripts"
 	bash "$REPO/build/refresh-scripts.sh" "$REPO" "$T" "$W/rootfs"
+elif [ "$VARIANT" = desktop ] && restore_stage desktop; then
+	log "desktop variant: packages from the cache, configuration again"
+	DESKTOP_CONFIG_ONLY=1 bash "$REPO/build/build-desktop.sh" "$REPO" "$W/rootfs" "$DEBS"
+	DESKTOP_DONE=1
+elif restore_stage rootfs; then
+	:
 else
 	log "root filesystems"
 	bash "$REPO/build/build-rootfs.sh" "$REPO" "$K" "$T" "$W/rootfs"
+	save_stage rootfs
+fi
+if [ "$VARIANT" = desktop ] && [ $DESKTOP_DONE = 0 ]; then
+	log "desktop variant of the main system"
+	bash "$REPO/build/build-desktop.sh" "$REPO" "$W/rootfs" "$DEBS"
+	save_stage desktop
 fi
 
 for root in "$W/rootfs/main" "$W/rootfs/rescue"; do
 	[ ! -s "$root/etc/machine-id" ] || { echo "machine-id in $root"; exit 1; }
 	if find "$root" \( -name authorized_keys -o -name 'ssh_host_*_key' -o -name 'id_ed25519' \
-		-o -name 'rtl8822*' -o -name 'rtw8822*bin' \) -print -quit | grep -q .; then
+		-o -name 'rtl8822*' -o -name 'rtw8822*bin' \
+		-o -name 'video_ucode.bin' -o -name '526fc4fc-*.ta' \) -print -quit | grep -q .; then
 		echo "unexpected keys or device firmware in $root"; exit 1
 	fi
 done
@@ -119,6 +205,7 @@ e2fsck -fn "$IMG" >/dev/null
 
 log "release tree"
 NAME=jmsc200a-linux-$VER
+[ "$VARIANT" = server ] || NAME=jmsc200a-linux-desktop-$VER
 S=$W/$NAME
 rm -rf "$S"; mkdir -p "$S/box" "$S/images"
 cp "$W/boot-ml.img" "$K/fire.dtb" "$IMG" "$S/images/"
@@ -129,7 +216,7 @@ cp "$REPO/installer/install.ps1" "$REPO/installer/install.bat" "$REPO/installer/
 chmod 755 "$S/install.sh"
 cp "$REPO/LICENSE" "$S/LICENSE.txt"
 mkdir -p "$S/docs"
-cp "$REPO"/docs/{INSTALL,RECOVERY,UPDATES,FIRMWARE,DESIGN,BUILDING}.md "$S/docs/"
+cp "$REPO"/docs/{INSTALL,RECOVERY,UPDATES,FIRMWARE,DESIGN,BUILDING,USB,DESKTOP}.md "$S/docs/"
 sed 's|(LICENSE)|(LICENSE.txt)|g' "$REPO/README.md" > "$S/README.md"
 cp "$REPO/CHANGELOG.md" "$S/"
 sed "s/@VERSION@/$VER/g" "$REPO/installer/README.txt" > "$S/README.txt"
@@ -149,5 +236,5 @@ rm -f "$OUT/$NAME.zip"
 ls -l "$OUT/$NAME.zip"; cat "$OUT/$NAME.zip.sha256"
 
 log "kernel update bundle for installed systems"
-bash "$REPO/build/build-update.sh" "$VER" "$K" "$W/boot-ml.img" "$OUT"
+TOOLS_DIR="$T" UPDATE_DEBS="$DEBS" bash "$REPO/build/build-update.sh" "$VER" "$K" "$W/boot-ml.img" "$OUT"
 log DONE

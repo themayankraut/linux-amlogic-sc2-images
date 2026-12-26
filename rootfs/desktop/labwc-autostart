@@ -1,0 +1,10 @@
+# labwc autostart of the JMSC200A desktop (copied to ~/.config/labwc/autostart
+# for new users; LXQt's own components are started by lxqt-session).
+# Unlike LXQt's example there is no swayidle: the screen never blanks by
+# itself on a TV. To blank after 10 minutes, add:
+#   swayidle -w timeout 600 "wlopm --off \*" resume "wlopm --on \*" >/dev/null 2>&1 &
+
+swaybg -i /usr/share/lxqt/wallpapers/origami-dark-labwc.png >/dev/null 2>&1 &
+dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP >/dev/null 2>&1 &
+# output modes/scale saved with wdisplays or written by hand in ~/.config/kanshi/config
+[ -f "$HOME/.config/kanshi/config" ] && kanshi >/dev/null 2>&1 &
