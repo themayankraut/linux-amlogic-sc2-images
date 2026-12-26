@@ -113,12 +113,15 @@ crlf "$DD/mimeapps.list" "$M/etc/xdg/mimeapps.list"
 # tools, screen lock without a Wayland locker, hibernate without swap);
 # /usr/local/share/applications comes before /usr/share in XDG_DATA_DIRS
 mkdir -p "$M/usr/local/share/applications"
-for d in lxqt-config-monitor lxqt-config-brightness lxqt-lockscreen lxqt-hibernate; do
+for d in lxqt-config-monitor lxqt-config-brightness lxqt-lockscreen lxqt-hibernate lxqt-suspend; do
 	src=$M/usr/share/applications/$d.desktop
 	[ -f "$src" ] || continue
 	sed -e '/^NoDisplay=/d' -e '/^\[Desktop Entry\]/a NoDisplay=true' "$src" \
 		> "$M/usr/local/share/applications/$d.desktop"
 done
+# no suspend/hibernate offered (no tested wake-up on the box)
+mkdir -p "$M/etc/systemd/sleep.conf.d"
+crlf "$DD/jmsc200a-sleep.conf" "$M/etc/systemd/sleep.conf.d/50-jmsc200a.conf"
 # login screen (tuigreet): only the two sessions of the image, not the bare "labwc"
 SD=$M/usr/local/share/jmsc200a/sessions
 rm -rf "$SD"; mkdir -p "$SD"
