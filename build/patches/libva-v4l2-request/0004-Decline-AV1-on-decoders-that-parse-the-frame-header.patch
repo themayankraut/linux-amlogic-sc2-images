@@ -1,0 +1,100 @@
+From 9292f9aefaa49b1f93ad60299ea500e4018c5e0d Mon Sep 17 00:00:00 2001
+From: Mayank Raut <msingh2127@gmail.com>
+Date: Sat, 26 Dec 2026 16:00:00 +0000
+Subject: [PATCH] Decline AV1 on decoders that parse the frame header
+ themselves
+
+The AV1 microcode of the Amlogic SC2 decoder (aml-vdec-drv) parses the
+uncompressed frame header from the bitstream: the driver hands it the
+OUTPUT buffer as the payload of an OBU_FRAME and does not use the tile
+group entries. VA-API clients pass the tile data alone - the frame
+header is not part of the VA slice data and cannot be rebuilt from the
+picture parameters - so the microcode reads tile data as a frame
+header. Firefox playing YouTube AV1 got decode timeouts about once a
+second and a green picture.
+
+Leave AV1 Profile 0 out of the profiles on such decoders, so clients
+decode AV1 in software. Decoders that work from the tile data and the
+controls are not affected.
+
+Written with the help of Claude Opus (Anthropic).
+---
+ src/driver.c       | 32 ++++++++++++++++++++++++++++++++
+ src/v4l2_request.h |  4 ++++
+ 2 files changed, 36 insertions(+)
+
+diff --git a/src/driver.c b/src/driver.c
+index 6fa07d8..42b3d22 100644
+--- a/src/driver.c
++++ b/src/driver.c
+@@ -342,6 +342,17 @@ static bool video_device_is_request_decoder(const char *path,
+ 	decoder->output_8bit_only =
+ 		!strcmp((const char *)capability.driver, "aml-vdec-drv");
+ 
++	/*
++	 * Its AV1 microcode also parses the uncompressed frame header from the
++	 * bitstream: the driver hands it the OUTPUT buffer as the payload of
++	 * an OBU_FRAME and does not use the tile group entries. VA-API clients
++	 * pass the tile data alone (the frame header is not part of the VA
++	 * slice data and cannot be rebuilt from the picture parameters), so
++	 * the microcode parses tile data as a frame header: decode timeouts
++	 * and a green picture (Firefox, YouTube AV1).
++	 */
++	decoder->av1_needs_frame_header = decoder->output_8bit_only;
++
+ 	if (capabilities & V4L2_CAP_VIDEO_M2M_MPLANE)
+ 		output_type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
+ 	else if (capabilities & V4L2_CAP_VIDEO_M2M)
+@@ -616,6 +627,23 @@ static bool driver_supports_hevc_10bit(struct v4l2r_driver *drv)
+ 	return false;
+ }
+ 
++/* Whether some AV1 decoder can work from the tile data VA-API delivers. */
++static bool driver_takes_av1_tile_data(struct v4l2r_driver *drv)
++{
++	for (unsigned int i = 0; i < drv->nb_decoders; i++) {
++		const struct v4l2r_decoder *decoder = &drv->decoders[i];
++
++		if (decoder->av1_needs_frame_header)
++			continue;
++		for (unsigned int j = 0; j < decoder->nb_pixelformats; j++) {
++			if (decoder->pixelformats[j] == V4L2_PIX_FMT_AV1_FRAME)
++				return true;
++		}
++	}
++
++	return false;
++}
++
+ bool v4l2r_driver_has_10bit_output(struct v4l2r_driver *drv,
+ 				   uint32_t pixelformat)
+ {
+@@ -661,6 +689,10 @@ static bool driver_supports_profile(struct v4l2r_driver *drv, VAProfile profile)
+ 	    !v4l2r_driver_has_10bit_output(drv, codec->pixelformat))
+ 		return false;
+ 
++	if (codec->pixelformat == V4L2_PIX_FMT_AV1_FRAME &&
++	    !driver_takes_av1_tile_data(drv))
++		return false;
++
+ 	return true;
+ }
+ 
+diff --git a/src/v4l2_request.h b/src/v4l2_request.h
+index a60c876..158502d 100644
+--- a/src/v4l2_request.h
++++ b/src/v4l2_request.h
+@@ -101,6 +101,10 @@ struct v4l2r_decoder {
+ 	/* Whether this decoder writes 10-bit streams as 8-bit pictures only
+ 	 * (Amlogic SC2 aml-vdec-drv: its CAPTURE formats are all 8-bit). */
+ 	bool output_8bit_only;
++	/* Whether this decoder parses the AV1 frame header from the OUTPUT
++	 * buffer itself (Amlogic SC2 aml-vdec-drv), which VA-API never carries:
++	 * its slice data is the tile data alone. */
++	bool av1_needs_frame_header;
+ };
+ 
+ /*
+-- 
+2.43.0
+

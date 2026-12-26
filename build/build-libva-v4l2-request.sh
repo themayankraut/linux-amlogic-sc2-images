@@ -22,7 +22,7 @@ COMMIT=0a5aa2b3a78094bca2c4e8d79315bc6b6444ce57
 # sha256 of "git archive --format=tar $COMMIT" (the source tree itself)
 TREE_SHA256=f67d592e6472e865299db5a9e169bc35d396b5fadd953f6a44e0a2960172520d
 PKG=jmsc200a-libva-v4l2-request
-VER=$TAG-3jmsc1
+VER=$TAG-4jmsc1
 log() { echo "[libva-v4l2-request $(date +%H:%M:%S)] $*"; }
 die() { echo "build-libva-v4l2-request: $*" >&2; exit 1; }
 
