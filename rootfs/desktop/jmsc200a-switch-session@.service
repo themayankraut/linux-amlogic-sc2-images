@@ -8,3 +8,5 @@ After=systemd-user-sessions.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/jmsc200a-switch-session %i
+# stops greetd, waits up to ~17 s for the old session to end, starts greetd
+TimeoutStartSec=60
