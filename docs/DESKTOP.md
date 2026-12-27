@@ -49,6 +49,9 @@ Video formats, players and checks: `/usr/local/share/doc/jmsc200a/MEDIA.txt` on 
 - **Default programs:** pictures open in LXImage, videos and music in mpv, web pages and PDFs in
   Firefox. Change them in the file manager: right click > *Open With...* > *Set selected application
   as default*.
+- **Volume:** desktop programs start at full volume on HDMI, so the TV's remote sets the level;
+  the volume keys and the panel's volume control change it from there (remembered). Bluetooth
+  headphones start at PipeWire's lower default. Kodi has its own volume.
 - **Suspend** is not offered (the box has no tested way to wake up again); use Shut Down.
 
 ## Kodi

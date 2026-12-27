@@ -70,6 +70,8 @@ AAC) is non-free. Optional, after reading its license:
 
 HDMI audio passthrough (AV receiver)
 ------------------------------------
+Desktop programs start at full volume on HDMI the first time (the TV sets
+the level; /etc/wireplumber/wireplumber.conf.d/53-jmsc200a-hdmi-volume.conf).
 "hdmi:CARD=JMSC200A" (and "iec958:") set the HDMI channel status, so
 compressed audio reaches the receiver untouched: AC-3, E-AC-3 and DTS at 48
 or 192 kHz, TrueHD and DTS-HD MA as 8-channel 192 kHz HBR.

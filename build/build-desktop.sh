@@ -128,6 +128,10 @@ echo 'export MOZ_DISABLE_RDD_SANDBOX=1' > "$M/etc/profile.d/jmsc200a-firefox-rdd
 crlf "$MD/jmsc200a-firefox-policies.json" "$M/etc/firefox/policies/policies.json"
 crlf "$MD/51-jmsc200a-bluetooth.conf" "$M/etc/wireplumber/wireplumber.conf.d/51-jmsc200a-bluetooth.conf"
 crlf "$MD/52-jmsc200a-hdmi-passthrough.conf" "$M/etc/wireplumber/wireplumber.conf.d/52-jmsc200a-hdmi-passthrough.conf"
+# desktop programs start at full HDMI volume (first use only; the TV sets the level)
+crlf "$MD/53-jmsc200a-hdmi-volume.conf" "$M/etc/wireplumber/wireplumber.conf.d/53-jmsc200a-hdmi-volume.conf"
+mkdir -p "$M/usr/local/share/wireplumber/scripts/jmsc200a"
+crlf "$MD/jmsc200a-hdmi-default-volume.lua" "$M/usr/local/share/wireplumber/scripts/jmsc200a/hdmi-default-volume.lua"
 crlf "$MD/axg-sound-card.conf" "$M/usr/share/alsa/cards/axg-sound-card.conf"
 crlf "$MD/MEDIA.txt" "$M/usr/local/share/doc/jmsc200a/MEDIA.txt"
 # Kodi session at the login screen
