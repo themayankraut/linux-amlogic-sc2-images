@@ -44,9 +44,11 @@ Three ways reach the decoder:
 
 3. Kodi (menu Sound & Video > Kodi, or session "Kodi" at the login screen;
    Power > Exit returns to the desktop): its own FFmpeg with the V4L2
-   request hwaccel shows decoded frames directly on a video plane.
-   Settings > Player > Videos: "Allow using DRM PRIME decoder" (on),
-   "PRIME render method": Direct to plane. AV1 is decoded in software.
+   request hwaccel decodes in hardware, and Kodi shows the frames through
+   the GPU (EGL). Settings > Player > Videos: "Allow using DRM PRIME
+   decoder" (on). Kodi's "Direct To Plane" output (hidden setting
+   videoplayer.useprimerenderer=0) shows green video on this hardware
+   (beta4). AV1 is decoded in software.
 
 Some VP9 streams (backward adaptation without frame-parallel mode) are
 refused by the hardware and need a software decoder; mpv and Kodi switch

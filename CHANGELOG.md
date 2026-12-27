@@ -94,16 +94,16 @@ How to read the marks:
 - **4K H.264 at full speed:** the decoder now works on its own queue, so the
   player can prepare the next picture while the current one is decoded.
   4K30 H.264 plays steadily at 29.97 fps with no dropped frames in our test
-  player (frames straight to the screen, as Kodi does); FFmpeg (v4l2-request)
+  player (frames straight to the screen); FFmpeg (v4l2-request)
   decodes up to 34.7 fps. Pictures are bit-exact with software decoding on
   all test clips. *Tested on the box.*
 - **Video straight to the screen (zero-copy):** decoded frames go to a video
   plane without a copy through the CPU. 720p and 1080p play at full frame
   rate in our test player; 4K60 HEVC plays at 59.9 fps with no dropped
   frames, both with 1080p output and at native 4K. *Tested on the box.* Kodi
-  uses this same V4L2 path ([[KODI-RESULT]]); mpv and Firefox use VA-API
-  (next items). Kodi and Firefox themselves on the box: *Pending*
-  (Desktop image test).
+  uses the same V4L2 decoder and shows the frames through the GPU (see the
+  Desktop image section); mpv and Firefox use VA-API (next items). Firefox
+  itself on the box: *Pending* (Desktop image test).
 - **VA-API (mpv, Firefox):** H.264, 8-bit HEVC and 8-bit VP9 are decoded in
   hardware through VA-API, bit-exact against software decoding. *Tested on
   the box* (test clips). Before, the VA-API driver refused HEVC on this
@@ -223,13 +223,21 @@ How to read the marks:
   PipeWire with Bluetooth audio. Brave and Widevine are optional installs.
   Guide: [docs/DESKTOP.md](docs/DESKTOP.md). The image installs and the
   desktop starts and logs in by itself: *Tested on the box* (full
-  installation on a second, stock box). Video in mpv and Firefox, Kodi and
-  sound in the media apps: *Pending* (author's screen test, after the
-  VA-API fix).
+  installation on a second, stock box). Video in mpv and Firefox and sound
+  in the desktop programs: *Pending* (author's screen test, after the VA-API
+  fix).
 - `jmsc200a-browser` checks the browsers' repository keys without needing
   `gpg-agent` (before, `sudo jmsc200a-browser brave` could stop silently).
   Checked while building the image (Mozilla's key); on the box *pending*
   with the Desktop test.
+- **Kodi:** started from the menu, played H.264 1080p, HEVC 4K60 and VP9
+  4K60 with hardware decoding and correct colours and a test tone over
+  HDMI, and returned to the desktop by itself. *Tested on the box* (real
+  monitor). Playback, including HEVC and VP9 at 4K60, looked smooth on the
+  author's monitor. Kodi shows the hardware-decoded frames through the GPU
+  (its EGL method, Kodi's default). The image used to select Kodi's
+  "Direct To Plane" method instead, which showed every video in shades of
+  green on this hardware (display driver, planned for beta4).
 - Made for a TV: Kodi in the menu (*Sound & Video* > *Kodi*; leaving Kodi
   returns to the desktop without logging in); pictures open in LXImage,
   videos and music in mpv (before, the file manager opened them in
@@ -282,6 +290,10 @@ project.
 ### Known limitations
 
 - **MPEG-4 Part 2 (DivX, Xvid)** is decoded on the CPU.
+- **Kodi's "Direct To Plane" output** (video placed straight on a display
+  plane) shows the video in shades of green on this hardware; the Desktop
+  image uses Kodi's EGL method, which shows correct colours. Display driver
+  fix planned for beta4.
 - **A damaged or unusual video file can make the hardware video decoder
   time out;** in rare cases this can make the system unstable until a
   restart. A fix that stops the decoder safely is planned for beta4.

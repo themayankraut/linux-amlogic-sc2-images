@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 # "Kodi" session of the desktop image (chosen at the login screen; installed
 # as /usr/local/bin/jmsc200a-kodi-session with a wayland-sessions entry).
-# Kodi runs directly on the display (GBM/KMS, no compositor), which lets it
-# put hardware-decoded video straight on a video plane. Leaving Kodi
+# Kodi runs directly on the display (GBM/KMS, no compositor) and shows the
+# hardware-decoded video through the GPU (EGL; see its guisettings.xml). Leaving Kodi
 # (Power > Exit) returns to the desktop while automatic login is on
 # (jmsc200a-switch-session), else to the login screen.
 #

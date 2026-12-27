@@ -4,7 +4,8 @@
 # needed), GLES (panfrost), linked against the private FFmpeg with the V4L2
 # Request hwaccels (build-ffmpeg-v4l2request.sh), installed in
 # /opt/jmsc200a-media. Decoded frames reach the display as DRM PRIME
-# buffers, placed directly on a video plane (zero-copy, no GPU work), the
+# buffers without a copy (the Desktop image renders them with EGL: Kodi's
+# direct-to-plane output shows green video on this hardware, beta4), the
 # path LibreELEC uses on Amlogic.
 #
 # Why Kodi 22 and not Debian's Kodi 21.2: Kodi only learned the V4L2 Request

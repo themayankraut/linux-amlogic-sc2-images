@@ -64,8 +64,12 @@ are not available inside Kodi; use mpv or Firefox for them.
 
 ## Video players
 
-Kodi uses the box's video decoder directly (V4L2), the path that was tested on the box with test
-clips: [[KODI-RESULT]]
+Kodi uses the box's video decoder directly (V4L2) and shows the frames through the GPU (Kodi's EGL
+method). Kodi: started from the menu, played H.264 1080p, HEVC 4K60 and VP9 4K60 with hardware
+decoding and correct colours and a test tone over HDMI, and returned to the desktop by itself.
+*Tested on the box* (real monitor). Playback, including HEVC and VP9 at 4K60, looked smooth on the
+author's monitor. Kodi's other output method, "Direct To Plane", shows the video in shades of green
+on this hardware (display driver, planned for beta 4); the image does not use it.
 
 mpv and Firefox use it through VA-API (`libva-v4l2-request`): H.264, 8-bit HEVC and 8-bit VP9
 are decoded in hardware, bit-exact against software decoding (*tested on the box* with test
@@ -76,7 +80,7 @@ AV1 is decoded in software in every player on the Desktop image (mpv, Firefox, K
 players); Firefox asks YouTube for VP9, which plays in hardware. AV1 hardware decoding returns once
 the decoder handles errors safely (beta 4). A damaged or unusual video file can make the hardware
 video decoder time out; in rare cases this can make the system unstable until a restart. A fix that
-stops the decoder safely is planned for beta 4. Video in Firefox and Kodi on a screen: *pending*.
+stops the decoder safely is planned for beta 4. Video in Firefox on a screen: *pending*.
 
 The Desktop image ships Mesa 26.1.6 with the upstream fix for GPU errors and a short pause when a
 program that draws with the GPU closes (Mesa MR 44680, from Mesa 26.3). *Tested on the box:* 0 GPU
