@@ -12,3 +12,5 @@ dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT
 # output modes/scale: wdisplays changes them until logout; to keep them, write
 # ~/.config/kanshi/config (see docs/DESKTOP.md "First steps on the TV")
 [ -f "$HOME/.config/kanshi/config" ] && kanshi >/dev/null 2>&1 &
+# first login only: HDMI output at 100 % for desktop programs (the TV sets the level)
+/usr/local/bin/jmsc200a-hdmi-volume-once >/dev/null 2>&1 &

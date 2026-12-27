@@ -241,8 +241,8 @@ How to read the marks:
 - **Desktop programs start at full HDMI volume; the TV controls the level:**
   mpv, Firefox and the other programs that play through PipeWire started at
   40 % on the HDMI output, too quiet on a TV (found on the box). Now the
-  HDMI output starts at 100 % (0 dB) the first time; later changes are
-  remembered. Bluetooth headphones keep PipeWire's default, and Kodi (which
+  HDMI output starts at 100 % (0 dB) at a user's first login; later changes
+  are remembered. Bluetooth headphones keep PipeWire's default, and Kodi (which
   plays to HDMI directly at full level) is unchanged. On the box *pending*.
 - **Switching between the desktop and Kodi waits for the old session:** the
   switch now ends the old session completely before the new one starts.
