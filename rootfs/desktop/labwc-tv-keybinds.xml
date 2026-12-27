@@ -1,0 +1,17 @@
+    <!-- TV keyboard (JMSC200A Desktop image, see docs/DESKTOP.md "Keyboard and remote"):
+         Super alone opens/closes the LXQt main menu; Super+D minimizes all windows and
+         gives the keyboard to the desktop icons -->
+    <keybind key="Super_L" onRelease="yes">
+      <action name="Execute" command="/usr/local/bin/jmsc200a-lxqt-desktop menu" />
+    </keybind>
+    <keybind key="Super_R" onRelease="yes">
+      <action name="Execute" command="/usr/local/bin/jmsc200a-lxqt-desktop menu" />
+    </keybind>
+    <keybind key="W-d">
+      <action name="ForEach">
+        <then>
+          <action name="Iconify" />
+        </then>
+      </action>
+      <action name="Execute" command="/usr/local/bin/jmsc200a-lxqt-desktop focus" />
+    </keybind>

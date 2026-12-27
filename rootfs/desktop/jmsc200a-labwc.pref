@@ -1,0 +1,16 @@
+# Installed as /etc/apt/preferences.d/jmsc200a-labwc (Desktop image).
+# The image ships labwc 0.8.3-1jmsc1: Debian 13's 0.8.3-1 plus two keyboard
+# focus fixes (the desktop icons get the keyboard back when the last window
+# closes; the LXQt menu opened with Super can be used with the keyboard).
+# The first matching entry counts ('Pin: version' takes only a trailing '*'):
+#  - our build: kept over any Debian update of 0.8.3 (it would lack the fixes),
+#  - Debian's 0.8.3 versions: below an installed package (100), never chosen
+#    over ours, still installable if ours is removed,
+#  - a newer labwc from Debian (0.8.4 or later, default 500) replaces ours.
+Package: labwc
+Pin: version 0.8.3-1jmsc*
+Pin-Priority: 400
+
+Package: labwc
+Pin: version 0.8.3*
+Pin-Priority: 50

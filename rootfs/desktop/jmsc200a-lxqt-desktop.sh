@@ -16,6 +16,17 @@
 #    Not when "Desktop" is switched off in LXQt's Session Settings.
 # It ends together with the compositor (when swaybg ends).
 # Desktop icons not restarted: sudo touch /etc/jmsc200a/no-desktop-keeper
+#
+# Keyboard shortcuts of the TV desktop (labwc rc.xml) also call it:
+#   jmsc200a-lxqt-desktop menu    open/close the LXQt main menu (Super): the
+#                                 panel's menu shortcut over D-Bus, as LXQt's
+#                                 'lxqt-qdbus openmenu'; lxqt-runner if the
+#                                 panel has no menu
+#   jmsc200a-lxqt-desktop focus   after Super+D minimized all windows: make
+#                                 sure the desktop icons get the keyboard. With
+#                                 the image's labwc (0.8.3-1jmsc1) labwc does
+#                                 that itself; with any other labwc the desktop
+#                                 is restarted (a new desktop gets the focus)
 set -u
 TAG=jmsc200a-lxqt-desktop
 MODULE=lxqt-desktop.desktop
@@ -111,6 +122,56 @@ session_dbus() {  # method [args...]
 			"org.lxqt.session.$m" "$@"
 	fi
 }
+
+panel_dbus() {  # path method
+	if [ -n "${JMSC200A_LXQT_PANEL_DBUS:-}" ]; then
+		"$JMSC200A_LXQT_PANEL_DBUS" "$@"
+		return
+	fi
+	# lxqt-panel owns org.kde.StatusNotifierWatcher (status notifier plugin)
+	dbus-send --session --print-reply --dest=org.kde.StatusNotifierWatcher "$1" "$2"
+}
+
+open_menu() {
+	# the panel's menu plugins register /global_key_shortcuts/panel/<group>/show_hide
+	nodes=$(panel_dbus /global_key_shortcuts/panel org.freedesktop.DBus.Introspectable.Introspect \
+		2>/dev/null | grep -o 'node name="[^"]*"' | sed 's/^node name="//; s/"$//')
+	for n in $nodes; do
+		case "$n" in
+		fancymenu|fancymenu[0-9]*|mainmenu|mainmenu[0-9]*)
+			panel_dbus "/global_key_shortcuts/panel/$n/show_hide" \
+				org.lxqt.global_key_shortcuts.client.activated >/dev/null 2>&1 && return 0
+			;;
+		esac
+	done
+	log "no LXQt panel menu reachable over D-Bus: starting lxqt-runner instead"
+	exec lxqt-runner
+}
+
+labwc_has_focus_fix() {
+	v=$(dpkg-query -W -f '${Version}' labwc 2>/dev/null) || return 1
+	case "$v" in *jmsc*) return 0 ;; esac
+	return 1
+}
+
+focus_desktop() {
+	labwc_has_focus_fix && return 0
+	session_dbus listModules 2>/dev/null | grep -q "\"$MODULE\"" || return 0
+	desktop_disabled && return 0
+	session_dbus stopModule "string:$MODULE" >/dev/null 2>&1 || return 0
+	n=0
+	while [ "$n" -lt 10 ] && session_dbus listModules 2>/dev/null | grep -q "\"$MODULE\""; do
+		sleep 0.3; n=$((n + 1))
+	done
+	session_dbus startModule "string:$MODULE" >/dev/null 2>&1
+}
+
+case "${1:-}" in
+menu) open_menu; exit 0 ;;
+focus) focus_desktop; exit 0 ;;
+"") ;;
+*) echo "usage: jmsc200a-lxqt-desktop [menu|focus]" >&2; exit 2 ;;
+esac
 
 # 1. background (one swaybg argument per line: file names may have spaces)
 old_ifs=$IFS

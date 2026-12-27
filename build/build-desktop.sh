@@ -20,7 +20,9 @@
 #                 mesa-libgallium, libgbm1, libegl-mesa0, libglx-mesa0 and
 #                 libgl1-mesa-dri _*jmsc*_arm64.deb (optional, all five or none:
 #                 our Mesa build with the panfrost exit fix; without them
-#                 Mesa comes from trixie-backports)
+#                 Mesa comes from trixie-backports),
+#                 labwc_*jmsc*_arm64.deb (optional: our labwc 0.8.3 build with
+#                 the keyboard focus fixes; without it Debian's labwc)
 set -euo pipefail
 REPO=$(readlink -f "$1"); M=$(readlink -f "$2")/main; DEBS=$(readlink -f "$3")
 log() { echo "[desktop $(date +%H:%M:%S)] $*"; }
@@ -73,10 +75,27 @@ if [ $n = 5 ]; then
 elif [ $n != 0 ]; then
 	die "only $n of the 5 Mesa .debs ($MESA_PKGS) in $DEBS: all or none"
 fi
+# our labwc build (keyboard focus fixes for a TV used with a keyboard only)
+LABWC_DEB=""
+rm -rf "$M/tmp/labwc"
+n=$(ls "$DEBS"/labwc_*jmsc*_arm64.deb 2>/dev/null | wc -l)
+if [ "$n" = 1 ]; then
+	mkdir -p "$M/tmp/labwc"
+	cp "$DEBS"/labwc_*jmsc*_arm64.deb "$M/tmp/labwc/"
+	LABWC_DEB=$(cd "$M" && ls tmp/labwc/*.deb | sed 's#^#/#')
+	log "labwc: our build $(dpkg-deb -f "$M$LABWC_DEB" Version)"
+elif [ "$n" != 0 ]; then
+	die "$n labwc_*jmsc*_arm64.deb in $DEBS: at most one"
+fi
 log "packages"
 in_root apt-get update -q
 # shellcheck disable=SC2086
-in_root apt-get install -y -q $PKGS $MESA_DEBS
+in_root apt-get install -y -q $PKGS $MESA_DEBS $LABWC_DEB
+if [ -n "$LABWC_DEB" ]; then
+	want=$(dpkg-deb -f "$M$LABWC_DEB" Version)
+	[ "$(in_root dpkg-query -W -f '${Version}' labwc)" = "$want" ] || die "labwc is not $want after apt"
+	rm -rf "$M/tmp/labwc"
+fi
 if [ -n "$MESA_DEBS" ]; then
 	want=$(dpkg-deb -f "$M/tmp/mesa/mesa-libgallium_"*.deb Version)
 	for p in $MESA_PKGS; do
@@ -161,6 +180,9 @@ crlf "$DD/jmsc200a-desktop-session.sh" "$M/usr/local/bin/jmsc200a-desktop-sessio
 # when a monitor appears (started by the labwc autostart below)
 crlf "$DD/jmsc200a-lxqt-desktop.sh" "$M/usr/local/bin/jmsc200a-lxqt-desktop" 755
 crlf "$DD/greetd-jmsc200a.conf" "$M/etc/systemd/system/greetd.service.d/50-jmsc200a.conf"
+# keep our labwc build (keyboard focus fixes) until Debian ships a newer labwc
+mkdir -p "$M/etc/apt/preferences.d"
+crlf "$DD/jmsc200a-labwc.pref" "$M/etc/apt/preferences.d/jmsc200a-labwc"
 # default programs (pictures: LXImage, video and music: mpv, web and PDF: Firefox)
 crlf "$DD/mimeapps.list" "$M/etc/xdg/mimeapps.list"
 # menu: hide LXQt entries that do nothing on labwc (X11-only monitor and brightness
@@ -215,6 +237,19 @@ if grep -qE 'alacritty|bemenu-run|lockscreen|lxqt-config-brightness|amixer' "$S/
 	[ "$(grep -c '<keybind key="A-Space">' "$S/labwc/rc.xml")" != 1 ]; then
 	die "labwc rc.xml: key binding clean-up did not apply (lxqt-wayland-session changed?)"
 fi
+# TV keyboard: Super = LXQt main menu, Super+D = desktop (before the LXQt key bindings)
+if grep -qE '<keybind key="(Super_L|Super_R|W-d)"' "$S/labwc/rc.xml"; then
+	die "labwc rc.xml already binds Super_L/Super_R/W-d (lxqt-wayland-session changed?)"
+fi
+sed 's/\r$//' "$DD/labwc-tv-keybinds.xml" > "$M/tmp/labwc-tv-keybinds.xml"
+awk -v f="$M/tmp/labwc-tv-keybinds.xml" '
+	!done && /<keybind key="W-p">/ { while ((getline l < f) > 0) print l; done = 1 }
+	{ print }' "$S/labwc/rc.xml" > "$S/labwc/rc.xml.new"
+rm -f "$M/tmp/labwc-tv-keybinds.xml"
+mv "$S/labwc/rc.xml.new" "$S/labwc/rc.xml"
+[ "$(grep -c 'jmsc200a-lxqt-desktop menu' "$S/labwc/rc.xml")" = 2 ] &&
+	[ "$(grep -c '<keybind key="W-d">' "$S/labwc/rc.xml")" = 1 ] ||
+	die "labwc rc.xml: TV key bindings not inserted (no <keybind key=\"W-p\">?)"
 crlf "$DD/labwc-autostart" "$S/labwc/autostart"
 crlf "$DD/labwc-environment" "$S/labwc/environment"
 printf '[General]\n__userfile__=true\ncompositor=labwc\n' > "$S/lxqt/session.conf"

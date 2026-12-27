@@ -57,6 +57,32 @@ Video formats, players and checks: `/usr/local/share/doc/jmsc200a/MEDIA.txt` on 
   `sudo touch /etc/jmsc200a/no-autologin`. Leaving Kodi still brings up the desktop.
 - **Suspend** is not offered (the box has no tested way to wake up again); use Shut Down.
 
+## Keyboard and remote
+
+The desktop works with a keyboard alone (no mouse needed), for example a wireless keyboard with
+a USB receiver or a Bluetooth keyboard remote.
+
+| Keys | What it does |
+|---|---|
+| Super (press and release) | Open or close the LXQt main menu; arrows, Enter, or type to search |
+| Super+D | Minimize all windows: back to the desktop icons |
+| Arrow keys, Enter (on the desktop) | Select and open Home, Trash, Computer and other desktop icons |
+| Alt+Tab | Next window (also minimized ones) |
+| Alt+F4 | Close the window; the desktop icons get the keyboard after the last one |
+| Alt+F2 or Alt+Space | Run a program by name (LXQt Runner) |
+| Super+P | File manager |
+| Super+Return | Terminal (QTerminal); F12 = drop-down terminal |
+| Super+F | Text editor (FeatherPad) |
+| Volume keys, mute key | Volume of HDMI or Bluetooth audio |
+| Power key (keyboards that have one) | Leave dialog: log out, restart, shut down |
+| Ctrl+Shift+R | Reload the labwc settings (`~/.config/labwc/rc.xml`) |
+
+The keys are set in `~/.config/labwc/rc.xml` (`<keyboard>` section); log out and in again
+after changing it, or press Ctrl+Shift+R.
+
+From another computer (SSH, see the README): `sudo systemctl start jmsc200a-switch-session@lxqt.service`
+starts a fresh desktop session on the TV, and `... @kodi.service` switches to Kodi.
+
 ## Kodi
 
 Start Kodi from the menu (*Sound & Video* > *Kodi*): the desktop closes (save your work first) and
