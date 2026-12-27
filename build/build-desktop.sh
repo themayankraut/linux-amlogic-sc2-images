@@ -152,6 +152,8 @@ sed -e 's/\r$//' -e "s|^Icon=.*|Icon=$KODI_ICON|" "$MD/jmsc200a-kodi-menu.deskto
 	> "$M/usr/local/share/applications/jmsc200a-kodi.desktop"
 # greetd: autologin user filled in at start (account made at installation)
 crlf "$DD/jmsc200a-greetd-config.sh" "$M/usr/local/sbin/jmsc200a-greetd-config" 755
+# the LXQt session through a wrapper: messages in the journal, restart after a crash
+crlf "$DD/jmsc200a-desktop-session.sh" "$M/usr/local/bin/jmsc200a-desktop-session" 755
 crlf "$DD/greetd-jmsc200a.conf" "$M/etc/systemd/system/greetd.service.d/50-jmsc200a.conf"
 # default programs (pictures: LXImage, video and music: mpv, web and PDF: Firefox)
 crlf "$DD/mimeapps.list" "$M/etc/xdg/mimeapps.list"
@@ -179,6 +181,10 @@ for s in lxqt-wayland.desktop jmsc200a-kodi.desktop; do
 	[ -f "$M/usr/share/wayland-sessions/$s" ] || die "session entry $s missing"
 	cp "$M/usr/share/wayland-sessions/$s" "$SD/$s"
 done
+# ... the LXQt entry through jmsc200a-desktop-session, like the automatic login
+sed -i 's|^Exec=.*|Exec=/usr/local/bin/jmsc200a-desktop-session|' "$SD/lxqt-wayland.desktop"
+grep -qx 'Exec=/usr/local/bin/jmsc200a-desktop-session' "$SD/lxqt-wayland.desktop" ||
+	die "lxqt-wayland.desktop: Exec line not replaced"
 ln -sf /usr/lib/systemd/system/greetd.service "$M/etc/systemd/system/display-manager.service"
 ln -sf /usr/lib/systemd/system/graphical.target "$M/etc/systemd/system/default.target"
 
