@@ -266,6 +266,12 @@ How to read the marks:
   starts Kodi again. Back to the desktop:
   `sudo rm /etc/jmsc200a/autologin-session`. See
   [docs/DESKTOP.md](docs/DESKTOP.md#first-steps-on-the-tv). *Pending*.
+- **File manager:** USB sticks appear and can be opened and safely removed;
+  Computer and Trash work (gvfs and udisks2 are now in the image; before,
+  Computer and Trash failed and USB sticks never appeared). The desktop shows
+  Home, Trash and Computer (no Network: browsing the network would need
+  Samba, which is not in the image). Computer and Trash: *Tested on the box*;
+  USB sticks: *Pending*.
 - Made for a TV: Kodi in the menu (*Sound & Video* > *Kodi*; leaving Kodi
   returns to the desktop without logging in); pictures open in LXImage,
   videos and music in mpv (before, the file manager opened them in

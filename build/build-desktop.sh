@@ -38,7 +38,7 @@ bash "$REPO/build/qemu-binfmt.sh"
 PKGS="libgl1-mesa-dri mesa-libgallium libegl-mesa0 libegl1 libgles2 libgbm1
  labwc xwayland swaybg wlr-randr kanshi wdisplays wlopm
  lxqt-session lxqt-panel lxqt-runner lxqt-config lxqt-policykit lxqt-notificationd
- lxqt-qtplugin lxqt-themes lxqt-sudo pcmanfm-qt qterminal featherpad lximage-qt
+ lxqt-qtplugin lxqt-themes lxqt-sudo pcmanfm-qt gvfs udisks2 qterminal featherpad lximage-qt
  pavucontrol-qt nm-tray blueman qt6-wayland xdg-desktop-portal-lxqt xdg-desktop-portal-wlr
  xdg-user-dirs xdg-utils qt6-style-kvantum qt-style-kvantum-themes breeze-icon-theme
  breeze-cursor-theme adwaita-icon-theme fonts-dejavu-core fonts-liberation2 fonts-noto-color-emoji
@@ -236,6 +236,15 @@ sed -e 's/^panelSize=.*/panelSize=48/' -e 's/^iconSize=.*/iconSize=32/' "$PANEL"
 grep -q '^panelSize=' "$S/lxqt/panel.conf" ||
 	sed -i '/^\[panel1\]/a panelSize=48\niconSize=32' "$S/lxqt/panel.conf"
 grep -q '^panelSize=48' "$S/lxqt/panel.conf" || die "panel.conf: panelSize not set"
+# desktop icons: Home, Trash and Computer (gvfs + udisks2); no Network, which needs gvfs-backends
+# and Samba (not in the image). pcmanfm-qt reads only the user profile once ~/.config/pcmanfm-qt/lxqt
+# exists, so the whole LXQt profile is copied (wallpaper and the rest unchanged)
+PCM=$M/usr/share/pcmanfm-qt/lxqt/settings.conf
+[ -f "$PCM" ] || die "no pcmanfm-qt LXQt profile ($PCM)"
+mkdir -p "$S/pcmanfm-qt/lxqt"
+sed 's/^DesktopShortcuts=.*/DesktopShortcuts=Home, Trash, Computer/' "$PCM" > "$S/pcmanfm-qt/lxqt/settings.conf"
+grep -qx 'DesktopShortcuts=Home, Trash, Computer' "$S/pcmanfm-qt/lxqt/settings.conf" &&
+	grep -q '^Wallpaper=' "$S/pcmanfm-qt/lxqt/settings.conf" || die "pcmanfm-qt settings: DesktopShortcuts not set"
 
 log "clean up"
 rm -f "$M/usr/sbin/policy-rc.d" "$M"/etc/ssh/ssh_host_*
