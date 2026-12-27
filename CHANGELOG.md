@@ -244,6 +244,28 @@ How to read the marks:
   HDMI output starts at 100 % (0 dB) the first time; later changes are
   remembered. Bluetooth headphones keep PipeWire's default, and Kodi (which
   plays to HDMI directly at full level) is unchanged. On the box *pending*.
+- **Switching between the desktop and Kodi waits for the old session:** the
+  switch now ends the old session completely before the new one starts.
+  Before, switching away from a running Kodi left Kodi running in the
+  background with the screen, and the new desktop stayed black. *Tested on
+  the box* (real monitor): Kodi ends completely and the desktop gets the
+  screen.
+- **A monitor or TV switched on after the box started gets the desktop:**
+  the desktop comes up in the same session when the screen is plugged in or
+  switched on later, and the panel survives. If the desktop itself fails, it
+  is started again in the same login instead of dropping to the login
+  screen, and its messages are in the journal
+  (`journalctl -t jmsc200a-desktop`). *Tested on the box* (real monitor).
+- **One desktop picture:** the background at login is the same picture as
+  the LXQt desktop (no switch between two wallpapers), and the desktop icons
+  come back when a screen is plugged in after a start without one. *Tested
+  on the box* (real monitor).
+- **Start in Kodi instead of the desktop (optional):**
+  `echo kodi | sudo tee /etc/jmsc200a/autologin-session` makes the box start
+  Kodi at boot; leaving Kodi still goes to the desktop, and the next boot
+  starts Kodi again. Back to the desktop:
+  `sudo rm /etc/jmsc200a/autologin-session`. See
+  [docs/DESKTOP.md](docs/DESKTOP.md#first-steps-on-the-tv). *Pending*.
 - Made for a TV: Kodi in the menu (*Sound & Video* > *Kodi*; leaving Kodi
   returns to the desktop without logging in); pictures open in LXImage,
   videos and music in mpv (before, the file manager opened them in
@@ -296,6 +318,10 @@ project.
 ### Known limitations
 
 - **MPEG-4 Part 2 (DivX, Xvid)** is decoded on the CPU.
+- **The login screen after logging out is a text screen** (tuigreet; a
+  keyboard is needed to log in again). Automatic login at start-up and the
+  desktop/Kodi switch do not use it. A graphical login screen is planned for
+  beta4.
 - **Kodi's "Direct To Plane" output** (video placed straight on a display
   plane) shows the video in shades of green on this hardware; the Desktop
   image uses Kodi's EGL method, which shows correct colours. Display driver

@@ -52,6 +52,9 @@ Video formats, players and checks: `/usr/local/share/doc/jmsc200a/MEDIA.txt` on 
 - **Volume:** desktop programs start at full volume on HDMI, so the TV's remote sets the level;
   the volume keys and the panel's volume control change it from there (remembered). Bluetooth
   headphones start at PipeWire's lower default. Kodi has its own volume.
+- **Start in Kodi instead of the desktop:** `echo kodi | sudo tee /etc/jmsc200a/autologin-session`
+  (back to the desktop: `sudo rm /etc/jmsc200a/autologin-session`); no automatic login at all:
+  `sudo touch /etc/jmsc200a/no-autologin`. Leaving Kodi still brings up the desktop.
 - **Suspend** is not offered (the box has no tested way to wake up again); use Shut Down.
 
 ## Kodi
