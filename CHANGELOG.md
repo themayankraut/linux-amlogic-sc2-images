@@ -270,8 +270,9 @@ How to read the marks:
   Computer and Trash work (gvfs and udisks2 are now in the image; before,
   Computer and Trash failed and USB sticks never appeared). The desktop shows
   Home, Trash and Computer (no Network: browsing the network would need
-  Samba, which is not in the image). Computer and Trash: *Tested on the box*;
-  USB sticks: *Pending*.
+  Samba, which is not in the image). The internal storage (Android and system
+  partitions) is hidden from the file manager. Computer, Trash and the hidden
+  internal storage: *Tested on the box*; USB sticks: *Pending*.
 - Made for a TV: Kodi in the menu (*Sound & Video* > *Kodi*; leaving Kodi
   returns to the desktop without logging in); pictures open in LXImage,
   videos and music in mpv (before, the file manager opened them in

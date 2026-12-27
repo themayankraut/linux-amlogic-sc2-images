@@ -143,6 +143,9 @@ crlf "$DD/jmsc200a-switch-session.sh" "$M/usr/local/sbin/jmsc200a-switch-session
 crlf "$DD/jmsc200a-switch-session@.service" "$M/etc/systemd/system/jmsc200a-switch-session@.service"
 mkdir -p "$M/etc/polkit-1/rules.d" "$M/usr/local/share/applications"
 crlf "$DD/50-jmsc200a-switch-session.rules" "$M/etc/polkit-1/rules.d/50-jmsc200a-switch-session.rules"
+# file manager (udisks2): the internal eMMC (Android, factory and system partitions) stays hidden
+mkdir -p "$M/etc/udev/rules.d"
+crlf "$DD/80-jmsc200a-hide-emmc.rules" "$M/etc/udev/rules.d/80-jmsc200a-hide-emmc.rules"
 KODI_ICON=multimedia-video-player
 for s in 256x256 128x128 64x64 48x48; do
 	f=/opt/jmsc200a-media/share/icons/hicolor/$s/apps/kodi.png
