@@ -11,6 +11,8 @@
 #     can be chosen: "LXQt (Wayland)" or "Kodi";
 #   - "Kodi" in the LXQt menu and leaving Kodi switch sessions without the
 #     login screen (jmsc200a-switch-session, /run/jmsc200a/next-session).
+# Start in Kodi instead of the desktop: echo kodi | sudo tee /etc/jmsc200a/autologin-session
+# (leaving Kodi still goes to the desktop; back: sudo rm /etc/jmsc200a/autologin-session).
 # No autologin: sudo touch /etc/jmsc200a/no-autologin
 set -u
 CONF=/etc/greetd/config.toml
@@ -23,11 +25,17 @@ sessions=/usr/local/share/jmsc200a/sessions
 desktop=/usr/local/bin/jmsc200a-desktop-session
 [ -x "$desktop" ] || desktop=startlxqtwayland
 greeter="tuigreet --time --remember --remember-session --asterisks --sessions $sessions --cmd $desktop"
-# automatic session of this start: the desktop, or what jmsc200a-switch-session
-# asked for once (menu "Kodi" in LXQt -> kodi; leaving Kodi -> lxqt)
+# automatic session of this start: the desktop, or Kodi when chosen in
+# /etc/jmsc200a/autologin-session, or what jmsc200a-switch-session asked for once
+# (menu "Kodi" in LXQt -> kodi; leaving Kodi -> lxqt), which wins over both
+kodi=/usr/local/bin/jmsc200a-kodi-session
+boot=/etc/jmsc200a/autologin-session
 initial=$desktop
+if [ -r "$boot" ] && [ "$(tr -d '[:space:]' < "$boot")" = kodi ] && [ -x "$kodi" ]; then
+	initial=$kodi
+fi
 if [ -f /run/jmsc200a/next-session ]; then
-	[ "$(cat /run/jmsc200a/next-session)" = kodi ] && initial=/usr/local/bin/jmsc200a-kodi-session
+	if [ "$(cat /run/jmsc200a/next-session)" = kodi ]; then initial=$kodi; else initial=$desktop; fi
 	rm -f /run/jmsc200a/next-session
 fi
 {
