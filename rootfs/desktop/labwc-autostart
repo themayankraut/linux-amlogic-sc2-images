@@ -5,7 +5,9 @@
 # swayidle) and add:
 #   swayidle -w timeout 1800 "wlopm --off \*" resume "wlopm --on \*" >/dev/null 2>&1 &
 
-swaybg -i /usr/share/lxqt/wallpapers/origami-dark-labwc.png >/dev/null 2>&1 &
+# background = the LXQt desktop's wallpaper (swaybg), and the LXQt desktop
+# (icons) started again when a monitor appears; see jmsc200a-lxqt-desktop
+/usr/local/bin/jmsc200a-lxqt-desktop >/dev/null 2>&1 &
 dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP >/dev/null 2>&1 &
 # output modes/scale: wdisplays changes them until logout; to keep them, write
 # ~/.config/kanshi/config (see docs/DESKTOP.md "First steps on the TV")

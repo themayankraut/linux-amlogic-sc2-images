@@ -154,6 +154,9 @@ sed -e 's/\r$//' -e "s|^Icon=.*|Icon=$KODI_ICON|" "$MD/jmsc200a-kodi-menu.deskto
 crlf "$DD/jmsc200a-greetd-config.sh" "$M/usr/local/sbin/jmsc200a-greetd-config" 755
 # the LXQt session through a wrapper: messages in the journal, restart after a crash
 crlf "$DD/jmsc200a-desktop-session.sh" "$M/usr/local/bin/jmsc200a-desktop-session" 755
+# one desktop: background with the LXQt desktop's wallpaper, desktop icons back
+# when a monitor appears (started by the labwc autostart below)
+crlf "$DD/jmsc200a-lxqt-desktop.sh" "$M/usr/local/bin/jmsc200a-lxqt-desktop" 755
 crlf "$DD/greetd-jmsc200a.conf" "$M/etc/systemd/system/greetd.service.d/50-jmsc200a.conf"
 # default programs (pictures: LXImage, video and music: mpv, web and PDF: Firefox)
 crlf "$DD/mimeapps.list" "$M/etc/xdg/mimeapps.list"
