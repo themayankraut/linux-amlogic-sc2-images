@@ -55,6 +55,8 @@ Video formats, players and checks: `/usr/local/share/doc/jmsc200a/MEDIA.txt` on 
 - **Start in Kodi instead of the desktop:** `echo kodi | sudo tee /etc/jmsc200a/autologin-session`
   (back to the desktop: `sudo rm /etc/jmsc200a/autologin-session`); no automatic login at all:
   `sudo touch /etc/jmsc200a/no-autologin`. Leaving Kodi still brings up the desktop.
+- **Memory:** compressed swap in RAM (zram, up to half of the memory) gives Firefox and other large
+  programs room on a 2 GB box; `swapon --show` and `zramctl` show it.
 - **Suspend** is not offered (the box has no tested way to wake up again); use Shut Down.
 
 ## Keyboard and remote

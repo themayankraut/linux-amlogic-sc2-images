@@ -273,6 +273,9 @@ How to read the marks:
   Samba, which is not in the image). The internal storage (Android and system
   partitions) is hidden from the file manager. Computer, Trash and the hidden
   internal storage: *Tested on the box*; USB sticks: *Pending*.
+- **Compressed swap in RAM** (zram, half of the memory) so Firefox and other
+  large programs do not run out of memory on 2 GB boxes (before, Firefox with
+  YouTube caused heavy memory pressure and stutter). *Pending* box check.
 - Made for a TV: Kodi in the menu (*Sound & Video* > *Kodi*; leaving Kodi
   returns to the desktop without logging in); pictures open in LXImage,
   videos and music in mpv (before, the file manager opened them in

@@ -40,7 +40,7 @@ bash "$REPO/build/qemu-binfmt.sh"
 PKGS="libgl1-mesa-dri mesa-libgallium libegl-mesa0 libegl1 libgles2 libgbm1
  labwc xwayland swaybg wlr-randr kanshi wdisplays wlopm
  lxqt-session lxqt-panel lxqt-runner lxqt-config lxqt-policykit lxqt-notificationd
- lxqt-qtplugin lxqt-themes lxqt-sudo pcmanfm-qt gvfs udisks2 qterminal featherpad lximage-qt
+ lxqt-qtplugin lxqt-themes lxqt-sudo pcmanfm-qt gvfs udisks2 systemd-zram-generator qterminal featherpad lximage-qt
  pavucontrol-qt nm-tray blueman qt6-wayland xdg-desktop-portal-lxqt xdg-desktop-portal-wlr
  xdg-user-dirs xdg-utils qt6-style-kvantum qt-style-kvantum-themes breeze-icon-theme
  breeze-cursor-theme adwaita-icon-theme fonts-dejavu-core fonts-liberation2 fonts-noto-color-emoji
@@ -161,6 +161,10 @@ crlf "$DD/50-jmsc200a-switch-session.rules" "$M/etc/polkit-1/rules.d/50-jmsc200a
 # file manager (udisks2): the internal eMMC (Android, factory and system partitions) stays hidden
 mkdir -p "$M/etc/udev/rules.d"
 crlf "$DD/80-jmsc200a-hide-emmc.rules" "$M/etc/udev/rules.d/80-jmsc200a-hide-emmc.rules"
+# compressed swap in RAM (zram, half of the memory) and swap settings that suit it
+crlf "$DD/zram-generator.conf" "$M/etc/systemd/zram-generator.conf"
+mkdir -p "$M/etc/sysctl.d"
+crlf "$DD/90-jmsc200a-zram.conf" "$M/etc/sysctl.d/90-jmsc200a-zram.conf"
 KODI_ICON=multimedia-video-player
 for s in 256x256 128x128 64x64 48x48; do
 	f=/opt/jmsc200a-media/share/icons/hicolor/$s/apps/kodi.png
