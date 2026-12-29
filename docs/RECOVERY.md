@@ -29,6 +29,7 @@ until you leave it with `jmsc200a-boot linux` or a rollback.
 |---|---|
 | Linux was working, now it does not come up | [A](#a-linux-does-not-start) |
 | Linux starts but something is broken after an update or a change | [B](#b-linux-starts-but-is-broken) |
+| You need an extra kernel parameter (for example `meson_gx_mmc.no_hs400=1`) | [Kernel parameters](#kernel-parameters) |
 | The installation did not finish (Android came back) | [C](#c-the-installation-did-not-finish) |
 | Android starts instead of Linux after it was working | [D](#d-android-starts-instead-of-linux) |
 | Nothing starts at all after several power-cycles | [E](#e-nothing-starts) |
@@ -42,7 +43,8 @@ until you leave it with `jmsc200a-boot linux` or a rollback.
 2. If a kernel update was on trial (`jmsc200a-kernel install`), a working fallback on the
    third attempt leaves the trial pending. Restart once more. The rescue system restores the good
    kernel (and its device tree, if the update brought one) automatically and restarts into Linux. Nothing to do; the reason is in
-   `/var/log/jmsc200a-trial.log` on the rescue system.
+   `/var/log/jmsc200a-trial.log` on the rescue system. The same happens after a change of the
+   [kernel parameters](#kernel-parameters): the rescue system restores the previous ones.
 3. Otherwise log in to the rescue system: `ssh root@jmsc200a-rescue.local` (password: the one you
    chose at installation) or on the TV. There you can:
    - roll back the system: `jmsc200a-rollback --list`, then `jmsc200a-rollback <number>` (case B);
@@ -64,6 +66,49 @@ Typical causes: an upgrade went wrong, a package was removed, a configuration fi
 3. If Linux does not start any more, use the rescue system (case A) and run the same commands there.
 
 Your files in `/home` are **not** changed by a rollback. Only the system is.
+
+## Kernel parameters
+
+Some problems are worked around with an extra kernel parameter, for example
+`meson_gx_mmc.no_hs400=1` (eMMC at a lower speed, with the beta3.1 kernel). Set them on the box,
+as root:
+
+| Command | What it does |
+|---|---|
+| `sudo jmsc200a-kernel args` | shows the parameters and whether this start uses them |
+| `sudo jmsc200a-kernel args add meson_gx_mmc.no_hs400=1` | adds one (replaces one of the same name) |
+| `sudo jmsc200a-kernel args remove meson_gx_mmc.no_hs400` | removes one |
+| `sudo jmsc200a-kernel args set "quiet loglevel=4"` | replaces all |
+| `sudo jmsc200a-kernel args clear` | removes all |
+
+Then `sudo reboot`. The parameters are added at the end of the main system's kernel command line
+(check with `cat /proc/cmdline`). **The rescue system never uses them**, so a bad parameter
+cannot lock you out:
+
+- If Linux does not start completely with the new parameters, the box tries once more (the
+  fallback kernel, also with them), then starts the rescue system. It restores the previous
+  parameters and restarts Linux by itself, as after a failed kernel update
+  (`/var/log/jmsc200a-trial.log`). If the box stops without restarting (the picture does not
+  change for 5 minutes), power-cycle it: every power-on counts.
+- A change is accepted only after the current start was confirmed (two minutes after starting)
+  and not while a kernel update is on trial. Several changes before the next restart are tested
+  together; the rescue system goes back to the parameters of the last confirmed start.
+- Allowed: letters, digits and `_ . , : = + / @ -`, parameters separated by single spaces, at
+  most 32 parameters and 256 characters. Refused, because the boot chain or the recovery depends
+  on them: `root`, `rootfstype` and the other root options, `ro`, `rw`, `init`, `rdinit`,
+  `initrd`, `console`, `earlycon`, `panic`, `nowatchdog` and the lockup settings,
+  `sysctl.kernel.*` (use `/etc/sysctl.d`), `mac`, `blkdevparts`, names starting with `linux_`,
+  `ml_` or `jmsc200a`, and names without a dot that start with `j` (the boot chain's own `jboot`,
+  `jroot`, `jkernel`, `jshell`).
+- In the rescue system the same commands change the parameters directly (no trial); then
+  `jmsc200a-boot linux` and `reboot`.
+
+**Installed with beta3:** the boot settings do not pass kernel parameters yet, and
+`jmsc200a-kernel args` says so. `sudo jmsc200a-kernel args enable` updates them once. It changes
+one boot setting (`mainline_boot`) and only if it is exactly the one beta3 installed and the
+settings are in a safe state; both copies are written and read back. Older installations
+(beta2) are refused: install the current release with the installer instead. A fresh
+installation starts with no extra parameters.
 
 ## C. The installation did not finish
 

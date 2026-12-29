@@ -59,6 +59,29 @@ As implemented in `tools/env-reference/mknative_env.py` and, byte-identical, in
 - Each kernel boots with its own device tree: the current kernel (+24M) with the one at 48 MiB,
   the fallback kernel (+0, also the rescue system) with the one at 52 MiB. If the device tree
   read has no valid header, `mainline_boot` uses the one at 48 MiB.
+- Extra kernel parameters (`linux_args`, beta3.1): after the standard `setenv bootargs ...`,
+  `mainline_boot` runs `if test "x${linux_root}" = "x"; then setenv bootargs ${bootargs}
+  ${linux_args}; fi`, so only the main system (attempts 1 to 3) gets them, never the rescue
+  system (`linux_root=jroot=cache`). With no parameters the command line is exactly the beta3 one.
+  If that `setenv` fails (for example too many words for U-Boot), the main system starts with
+  the standard line. `mainline_boot` is 662 characters (beta3: 578; `linux_boot` 977).
+
+### Kernel parameters and U-Boot's shell
+
+U-Boot's (old) hush shell expands `${linux_args}` when the command runs and parses the whole
+command **again** (`cli_hush.c`, `FLAG_REPARSING`). In that second pass `; $ & |` are ordinary
+characters, so in mainline U-Boot an expanded value cannot start a command; quotes, `\` and `#`
+still change the words or cause a syntax error, which skips that `setenv`.
+`build/test-chain-hush.sh` runs the generated chain in a sandbox U-Boot with that parser and
+checks it: ladder, rescue without parameters, and 14 injection attempts with values written into
+the env directly (none runs a command). The vendor U-Boot's source is not available, so
+the design does not rely on this: `jmsc200a-env`, the only writer, accepts for `linux_args` only
+`[A-Za-z0-9_.,:=+/@-]` words separated by single spaces (at most 32 words, 256 characters, and a
+kernel command line under 2048 bytes), and refuses the parameters the boot chain, the slot and
+partition checks or the automatic recovery rely on (list in
+[RECOVERY.md](RECOVERY.md#kernel-parameters); `jshell=1`, for example, would start the
+initramfs debug shell). Other `linux_*` values are limited to one word of the same characters.
+`jmsc200a-env args-check VALUE` runs the same check without writing.
 
 The mainline initramfs (`tools/initramfs/mainline/init`) decides the root: `jroot=cache` mounts the
 `cache` ext4 and switches into its `/debian` directory (rescue system); otherwise it applies a pending
@@ -92,7 +115,10 @@ not cover this; it is prevented instead:
 - CRCs are computed and checked; both copies are written, read back and compared byte for byte,
   and the original is restored on any mismatch;
 - the write and the reboot happen in the same root command (Android can rewrite `env`);
-- Linux only changes `linux_*` variables, through the same checked writer.
+- Linux only changes `linux_*` variables, through the same checked writer, plus one exception:
+  `jmsc200a-kernel args enable` (`jmsc200a-env upgrade-chain`) replaces `mainline_boot` once,
+  only if it is byte for byte the beta3 chain for this box's slot (with the beta3 `bootcmd` and
+  `linux_boot`), by the current one.
 
 ## Installation order
 
@@ -121,6 +147,13 @@ as `trial.dtb`, written to +48M and read back. Confirmation needs both to match 
 +52M stay as installed, so a bad update can never leave the fallback without a matching device
 tree. Installations whose boot chain still loads one device tree for all kernels (beta2) refuse a
 device tree update.
+
+`jmsc200a-kernel args` (beta3.1) changes the extra kernel parameters the same way: the main system
+must have confirmed its start, the parameters of the last confirmed start go to `cache` as
+`args-trial`, then `linux_args` is written. `jmsc200a-boot-ok.service` removes the marker after
+the next complete start; otherwise `jmsc200a-trial-repair.service` in the rescue system writes
+the previous parameters back (checked again by `jmsc200a-env`), resets the counter and restarts.
+Kernel updates and parameter changes are not accepted while the other one is on trial.
 
 ## Snapshots
 

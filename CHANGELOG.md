@@ -13,6 +13,16 @@ tester saw it on their own box, not on the author's.
   installed by hand: Wi-Fi connected, Bluetooth scan worked. On a box installed with beta3:
   `sudo apt install firmware-realtek`, then restart.
 - [[MARK-HS400]]
+- **Extra kernel parameters for the main system:** `sudo jmsc200a-kernel args add PARAM` (also
+  `show`, `set`, `remove`, `clear`), for example `meson_gx_mmc.no_hs400=1`. The rescue system
+  never uses them, and new parameters are on trial like a kernel update: if Linux does not start
+  completely with them, the rescue system restores the previous ones and restarts Linux. Only
+  plain parameters are accepted (letters, digits, `_ . , : = + / @ -`); parameters the boot chain
+  or the recovery depends on (`root`, `init`, `console`, `panic`, ...) are refused. Boxes
+  installed with beta3 need `sudo jmsc200a-kernel args enable` once (updates one boot setting,
+  checked); a fresh installation has it. The installer's diagnostics show the parameters. See
+  [docs/RECOVERY.md](docs/RECOVERY.md#kernel-parameters). Checked offline (boot chain in a sandbox
+  U-Boot with the same shell, tests with the real tool); on the box: *Pending*.
 - **eMMC model and firmware in every report:** the installer's box check (options 1 and 2), its
   diagnostics (option 4) and the rescue system's logs print the eMMC's name, manufacturer and
   OEM ID, revisions, firmware version and date (for example `name: BJTD4R`,

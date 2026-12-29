@@ -183,6 +183,7 @@ First things to do:
 ## After the installation
 
 - Updates, snapshots, rollback: [UPDATES.md](UPDATES.md).
+- Extra kernel parameters: `sudo jmsc200a-kernel args` ([RECOVERY.md](RECOVERY.md#kernel-parameters)).
 - Keep the backup folder.
 - Back to Android: run the installer again and choose **3) Return to stock Android**
   ([RECOVERY.md](RECOVERY.md)).
