@@ -17,6 +17,17 @@ REL=$(basename "${MT[0]}" .tar.gz); REL=${REL#modules-}
 NAME=jmsc200a-linux-update-$VER
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
+# Reproducible archive: the same files give the same bytes (sorted names, fixed owner, modes
+# and times, gzip without name or time), so the server and the Desktop build of a release
+# make one identical bundle. File times: SOURCE_DATE_EPOCH, or the kernel modules tar's time
+# (both builds of a release use the same kernel directory).
+EPOCH=${SOURCE_DATE_EPOCH:-$(stat -c %Y "${MT[0]}")}
+case "$EPOCH" in '' | *[!0-9]*) echo "bad SOURCE_DATE_EPOCH"; exit 1 ;; esac
+pack() { # writes $OUT/$NAME.tar.gz from $T/$NAME
+	mkdir -p "$OUT"
+	tar -C "$T" --format=gnu --sort=name --owner=0 --group=0 --numeric-owner \
+		--mode='u+rwX,go+rX,go-w' --mtime="@$EPOCH" -cf - "$NAME" | gzip -n -9 > "$OUT/$NAME.tar.gz"
+}
 S=$T/$NAME
 mkdir "$S"
 install -m 644 "$IMG" "$S/boot-ml.img"
@@ -61,8 +72,7 @@ Log: /var/log/jmsc200a-update.log. Before-update snapshot: sudo jmsc200a-rollbac
 EOF
 	( cd "$S" && sha256sum boot-ml.img fire.dtb "modules-$REL.tar.gz" RELEASE VERSION update.sh check.sh modcmp.py \
 		README.txt box/* > SHA256SUMS )
-	mkdir -p "$OUT"
-	tar -C "$T" --owner=0 --group=0 --numeric-owner -czf "$OUT/$NAME.tar.gz" "$NAME"
+	pack
 	( cd "$OUT" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256" && cat "$NAME.tar.gz.sha256" )
 	exit 0
 fi
@@ -123,6 +133,5 @@ one does not start completely. Kernel fallback does not undo userspace.
 See /var/log/jmsc200a-update.log and the before-update snapshot for recovery.
 EOF
 ( cd "$S" && sha256sum boot-ml.img "modules-$REL.tar.gz" RELEASE VERSION update.sh check.sh README.txt files/* > SHA256SUMS )
-mkdir -p "$OUT"
-tar -C "$T" --owner=0 --group=0 --numeric-owner -czf "$OUT/$NAME.tar.gz" "$NAME"
+pack
 ( cd "$OUT" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256" && cat "$NAME.tar.gz.sha256" )

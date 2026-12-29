@@ -57,6 +57,16 @@ cmp -s "$b/update.sh" <(sed 's/\r$//' "$repo/rootfs/jmsc200a-update-beta3.sh") &
 	cmp -s "$b/box/jmsc200a-env" tools/jmsc200a-env && cmp -s "$b/box/jmsc200a-kernel" <(sed 's/\r$//' "$repo/rootfs/jmsc200a-kernel.sh") ||
 	die "bundle files differ from their sources"
 ok "build-update.sh $VER: bundle with kernel, device tree, modules, update.sh, modcmp.py and the box tools"
+# reproducible: a second build (other file times, other temp dir) gives the same bytes
+sleep 1.1
+TOOLS_DIR=$t/tools bash "$repo/build/build-update.sh" "$VER" k boot-ml.img dist2 > out 2>&1 || die "build-update.sh (2)"
+cmp -s "dist/jmsc200a-linux-update-$VER.tar.gz" "dist2/jmsc200a-linux-update-$VER.tar.gz" ||
+	die "two builds of the bundle differ"
+[ "$(tar -tvzf "dist/jmsc200a-linux-update-$VER.tar.gz" | awk '{print $2}' | sort -u)" = 0/0 ] || die "bundle owner"
+TOOLS_DIR=$t/tools SOURCE_DATE_EPOCH=1767052800 bash "$repo/build/build-update.sh" "$VER" k boot-ml.img dist3 > out 2>&1 || die "build-update.sh (3)"
+TZ=UTC tar -tvzf "dist3/jmsc200a-linux-update-$VER.tar.gz" --full-time | awk '{print $4}' | sort -u | grep -qx 2025-12-30 ||
+	die "SOURCE_DATE_EPOCH not used"
+ok "build-update.sh: reproducible bundle (two builds byte-identical, owner 0/0, SOURCE_DATE_EPOCH honoured)"
 # the box side of this test runs on this PC: the env tool for this architecture
 cp env "$b/box/jmsc200a-env"
 (cd "$b" && grep -v '  box/jmsc200a-env$' SHA256SUMS > s && sha256sum box/jmsc200a-env >> s && mv s SHA256SUMS)
