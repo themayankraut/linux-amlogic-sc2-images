@@ -23,8 +23,9 @@ other.
 | `/lib/firmware/rtl_bt/rtl8822cs_config.bin` | Bluetooth (UART settings) |
 
 *Tested by a user* on beta2 with the package installed by hand: Wi-Fi connected and a Bluetooth
-scan worked. On a box installed with beta3 or earlier: `sudo apt install firmware-realtek`, then
-restart.
+scan worked. On a box installed with beta3, the beta3.1 update installs it
+([UPDATES.md](UPDATES.md#beta3-to-beta31)). On beta2 or by hand: `sudo apt install
+firmware-realtek`, then restart.
 
 ### RTL8822ES: from your box
 

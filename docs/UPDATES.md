@@ -24,7 +24,8 @@ Avoid:
 Normally you do not need to reinstall to get a new kernel (**beta2 to beta3 is the exception**,
 see [Beta2 to beta3](#beta2-to-beta3)). Releases that can be installed as an update have an
 update bundle next to the installer ZIP (0.1.0-beta2 had one; **0.1.0-beta3 has none**, because
-beta2 to beta3 is a fresh installation):
+beta2 to beta3 is a fresh installation; **0.1.0-beta3.1 has one for beta3 installations**, see
+[Beta3 to beta3.1](#beta3-to-beta31)):
 
 - `jmsc200a-linux-update-VERSION.tar.gz`: the kernel (`boot-ml.img`) and its modules
 - `jmsc200a-linux-update-VERSION.tar.gz.sha256`: its checksum
@@ -37,6 +38,88 @@ needed again for later releases. `sudo jmsc200a-kernel status` shows
 `device tree updates: supported` on such an installation. *Tested on the box:* a real kernel and
 device tree update was confirmed after the two-minute check, and the fallback device tree stayed
 untouched. See [Kernel updates](#kernel-updates) for the command.
+
+### Beta3 to beta3.1
+
+A beta3 installation (server or Desktop) is updated in place with
+`jmsc200a-linux-update-0.1.0-beta3.1.tar.gz`; the same bundle is published with both ZIPs.
+Your files, settings and installed packages stay. A beta2 installation cannot use it: install
+beta3.1 with the installer ([Beta2 to beta3](#beta2-to-beta3) describes the way).
+
+The update brings, in this order, each step checked before the next:
+
+1. a `before-update` snapshot of the system;
+2. Debian's `firmware-realtek` (Wi-Fi and Bluetooth firmware of the RTL8822CS; **needs Internet**);
+3. the rescue system's tools on the cache partition: the env tool, `jmsc200a-kernel`, the trial
+   repair (it can now restore kernel parameters), the diagnostics and the eMMC identity tool;
+4. the main system's tools: the env tool, `jmsc200a-kernel` (now with `args`), the boot
+   confirmation and `jmsc200a-emmc-id`;
+5. the beta3.1 kernel and its device tree, **as a trial** (as in [Kernel updates](#kernel-updates)).
+   The kernel keeps the release name `7.3.9-jmsc200a-b3`: `update.sh` checks that its modules are
+   the same code as the ones already installed (main and rescue system), so they stay in place for
+   the fallback kernel too. If they are not, it refuses and changes nothing.
+
+The rescue system is updated before the main system, so whenever the main system can change
+kernel parameters, the rescue system can undo a change that does not start. The update **does not
+change the boot settings** (U-Boot env). To use [kernel parameters](RECOVERY.md#kernel-parameters)
+afterwards, run `sudo jmsc200a-kernel args enable` once (it changes one boot setting, checked,
+and only on a beta3 installation in a safe state). Until the rescue system is updated,
+`jmsc200a-kernel args` refuses to change anything.
+
+Before you start: see [Before you start](#before-you-start). The box also needs Internet for
+`firmware-realtek` and 100 MB free. On the box, as your normal user:
+
+```sh
+cd ~
+wget https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3.1/jmsc200a-linux-update-0.1.0-beta3.1.tar.gz
+wget https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3.1/jmsc200a-linux-update-0.1.0-beta3.1.tar.gz.sha256
+sha256sum -c jmsc200a-linux-update-0.1.0-beta3.1.tar.gz.sha256
+tar -xzf jmsc200a-linux-update-0.1.0-beta3.1.tar.gz
+cd jmsc200a-linux-update-0.1.0-beta3.1
+sudo ./update.sh --check      # checks everything and prints the plan; changes nothing
+sudo ./update.sh
+sudo reboot                   # only if update.sh says "Restart with: sudo reboot"
+```
+
+After the restart, wait about two minutes, then:
+
+```sh
+sudo jmsc200a-kernel status       # trial kernel: none = the new kernel is now the good kernel
+sudo jmsc200a-kernel args show    # rescue system: restores the previous parameters after a failed start
+cd ~/jmsc200a-linux-update-0.1.0-beta3.1
+sudo ./update.sh                  # This box is already up to date (0.1.0-beta3.1); nothing to do.
+```
+
+`update.sh` can be run again at any time: what is already current is left alone. The log is
+`/var/log/jmsc200a-update.log`.
+
+**If something goes wrong:**
+
+- The new kernel does not start: nothing to do, the box falls back to the good kernel
+  ([If the new kernel does not start](#if-the-new-kernel-does-not-start)).
+- `update.sh` stops with an error: it says what was changed. A failure while replacing the tools
+  puts that system's previous tools back. Fix the cause (for example Internet) and run it again.
+- To go back to the beta3 tools of the **main system**: `sudo jmsc200a-rollback --list`, then
+  `sudo jmsc200a-rollback <number of the before-update snapshot>` and restart. The beta3 tools
+  of the main system were also kept in `/var/lib/jmsc200a/update-backup-0.1.0-beta3.1/`.
+  Clear kernel parameters first (`sudo jmsc200a-kernel args clear`).
+- To go back to the beta3 tools of the **rescue system**: `sudo ./update.sh --restore-rescue`
+  in the bundle folder. It refuses while kernel parameters are set, because the beta3 rescue
+  system cannot restore them.
+- `firmware-realtek` stays installed; remove it with `sudo apt remove firmware-realtek` if you
+  want to.
+
+| Message | Meaning |
+|---|---|
+| `boot not confirmed` | wait two minutes after start-up and run it again |
+| `this is a beta2 installation` | install beta3.1 with the installer instead |
+| `boot settings older than beta3` | installed with beta2 boot settings: install beta3.1 with the installer |
+| `the boot settings are not in a safe state` | do not continue; report the output of `sudo jmsc200a-env check /dev/env` |
+| `a trial kernel is pending` / `new kernel parameters are pending` | restart, wait two minutes, run it again |
+| `not the same code as the installed ones` | this kernel cannot be installed as an update on this box; report it |
+| `apt offers no firmware-realtek` | add `non-free-firmware` to `/etc/apt/sources.list` (it is there after a normal installation) |
+| `bundle files are damaged` | download the bundle again and check its `.sha256` |
+| `run this on the installed JMSC200A system` | you are in the rescue system or not on the box; start Debian first |
 
 ### Beta2 to beta3
 

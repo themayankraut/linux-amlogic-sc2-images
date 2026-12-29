@@ -5,13 +5,22 @@
 A small update of beta3. The marks are the same as for beta3 (below); *tested by a user* means a
 tester saw it on their own box, not on the author's.
 
+- **Update from beta3 without reinstalling:** `jmsc200a-linux-update-0.1.0-beta3.1.tar.gz` (one
+  bundle for server and Desktop) updates a beta3 installation: `firmware-realtek` from Debian
+  (needs Internet), this release's tools for the rescue system and then the main system (previous
+  versions kept), and the kernel and device tree as a trial. The boot settings are not changed;
+  `sudo ./update.sh --check` shows the plan without changing anything. The kernel keeps its
+  release name, so the update first checks that its modules are the same code as the installed
+  ones. See [docs/UPDATES.md](docs/UPDATES.md#beta3-to-beta31). Checked offline (a simulated
+  beta3 installation with the real env tool, module check and bundle; refusals, failures and
+  restoring the rescue system's tools); on the box: *Pending*.
 - **Boxes with an RTL8822CS Wi-Fi/Bluetooth chip** (SDIO `024c:c822`, some units instead of
   the RTL8822ES): Wi-Fi and Bluetooth work. Both images include Debian's `firmware-realtek`
   (about 20 MB installed), which has this chip's firmware; the installer's box check shows
   PASS for it and no longer copies RTL8822ES firmware from Android on these boxes. See
   [docs/FIRMWARE.md](docs/FIRMWARE.md). *Tested by a user* on beta2 with `firmware-realtek`
-  installed by hand: Wi-Fi connected, Bluetooth scan worked. On a box installed with beta3:
-  `sudo apt install firmware-realtek`, then restart.
+  installed by hand: Wi-Fi connected, Bluetooth scan worked. On a box installed with beta3: the
+  beta3.1 update installs it (or `sudo apt install firmware-realtek`, then restart).
 - [[MARK-HS400]]
 - **Extra kernel parameters for the main system:** `sudo jmsc200a-kernel args add PARAM` (also
   `show`, `set`, `remove`, `clear`), for example `meson_gx_mmc.no_hs400=1`. The rescue system
@@ -19,8 +28,10 @@ tester saw it on their own box, not on the author's.
   completely with them, the rescue system restores the previous ones and restarts Linux. Only
   plain parameters are accepted (letters, digits, `_ . , : = + / @ -`); parameters the boot chain
   or the recovery depends on (`root`, `init`, `console`, `panic`, ...) are refused. Boxes
-  installed with beta3 need `sudo jmsc200a-kernel args enable` once (updates one boot setting,
-  checked); a fresh installation has it. The installer's diagnostics show the parameters. See
+  installed with beta3 need the beta3.1 update (it updates the rescue system, which undoes
+  failed parameters), then `sudo jmsc200a-kernel args enable` once (updates one boot setting,
+  checked); a fresh installation has both. Parameters are changed only when the rescue system
+  can undo them. The installer's diagnostics show the parameters. See
   [docs/RECOVERY.md](docs/RECOVERY.md#kernel-parameters). Checked offline (boot chain in a sandbox
   U-Boot with the same shell, tests with the real tool); on the box: *Pending*.
 - **eMMC model and firmware in every report:** the installer's box check (options 1 and 2), its

@@ -103,8 +103,11 @@ cannot lock you out:
 - In the rescue system the same commands change the parameters directly (no trial); then
   `jmsc200a-boot linux` and `reboot`.
 
-**Installed with beta3:** the boot settings do not pass kernel parameters yet, and
-`jmsc200a-kernel args` says so. `sudo jmsc200a-kernel args enable` updates them once. It changes
+**Installed with beta3:** first update the box to beta3.1
+([UPDATES.md](UPDATES.md#beta3-to-beta31)): a beta3 rescue system cannot restore kernel
+parameters, so until it is updated `jmsc200a-kernel args` changes nothing and says so. The boot
+settings do not pass kernel parameters yet either, and `jmsc200a-kernel args` says so.
+`sudo jmsc200a-kernel args enable` updates them once. It changes
 one boot setting (`mainline_boot`) and only if it is exactly the one beta3 installed and the
 settings are in a safe state; both copies are written and read back. Older installations
 (beta2) are refused: install the current release with the installer instead. A fresh

@@ -118,7 +118,10 @@ not cover this; it is prevented instead:
 - Linux only changes `linux_*` variables, through the same checked writer, plus one exception:
   `jmsc200a-kernel args enable` (`jmsc200a-env upgrade-chain`) replaces `mainline_boot` once,
   only if it is byte for byte the beta3 chain for this box's slot (with the beta3 `bootcmd` and
-  `linux_boot`), by the current one.
+  `linux_boot`), by the current one. On the main system, `jmsc200a-kernel args` changes nothing
+  unless the rescue system on `cache` can restore the previous parameters (its trial repair knows
+  them, its env tool checks them); the beta3 -> beta3.1 update replaces the rescue system's tools
+  before the main system's for this reason, and never writes the env itself.
 
 ## Installation order
 
