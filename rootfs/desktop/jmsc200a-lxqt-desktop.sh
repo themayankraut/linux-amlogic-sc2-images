@@ -24,7 +24,7 @@
 #                                 panel has no menu
 #   jmsc200a-lxqt-desktop focus   after Super+D minimized all windows: make
 #                                 sure the desktop icons get the keyboard. With
-#                                 the image's labwc (0.8.3-1jmsc1) labwc does
+#                                 the image's labwc (0.8.3-1jmsc*) labwc does
 #                                 that itself; with any other labwc the desktop
 #                                 is restarted (a new desktop gets the focus)
 set -u

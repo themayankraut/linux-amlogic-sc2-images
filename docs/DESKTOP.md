@@ -126,7 +126,7 @@ a rebuild of ours (it would be held back by the pin). The default mpv settings
 bug: it is harmless (no extra dropped frames with hardware-decoded video, measured on the box) and
 can stay.
 
-The compositor (labwc) is also our build, 0.8.3-1jmsc1: Debian's 0.8.3 with two keyboard focus
+The compositor (labwc) is also our build, 0.8.3-1jmsc2: Debian's 0.8.3 with keyboard focus
 fixes (see [Keyboard and remote](#keyboard-and-remote)). An apt pin
 (`/etc/apt/preferences.d/jmsc200a-labwc`) keeps it over Debian updates of 0.8.3, which lack the
 fixes; a newer labwc from Debian (0.8.4 or later) replaces it on the next upgrade.

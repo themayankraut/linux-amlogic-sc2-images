@@ -296,15 +296,16 @@ How to read the marks:
   The server image has no Mesa and is not affected. mpv keeps
   `opengl-glfinish=yes` in its default settings (it was the earlier
   workaround; measured on the box without extra dropped frames, harmless).
-- **Keyboard-only use:** after the last window closes, the keyboard goes
-  back to the desktop icons (labwc 0.8.3 with a small fix and a backport from
-  labwc 0.9.4); Super opens the menu, Super+D shows the desktop; see
-  [docs/DESKTOP.md](docs/DESKTOP.md#keyboard-and-remote) "Keyboard and
-  remote". Focus after closing windows: *Tested on the box* (simulated
-  keys). Super, Super+D and the arrows with a real keyboard: *Pending*. Like
-  Mesa, an apt pin keeps this labwc build until Debian ships a newer labwc
-  (0.8.4 or later), which then replaces it; a Debian update of labwc 0.8.3
-  would need a rebuild of ours.
+- **Keyboard-only use:** after the last window or the menu closes, the
+  keyboard goes back to the desktop icons (labwc 0.8.3 with small fixes and a
+  backport from labwc 0.9.4); Super opens the menu, Super+D shows the
+  desktop; see [docs/DESKTOP.md](docs/DESKTOP.md#keyboard-and-remote)
+  "Keyboard and remote". *Tested on the box* (real keyboard): after Super
+  and Escape the arrows move on the desktop, typing in the menu search and in
+  a terminal works, Super+D and Alt+Tab work. Like Mesa, an apt pin keeps
+  this labwc build until Debian ships a newer labwc (0.8.4 or later), which
+  then replaces it; a Debian update of labwc 0.8.3 would need a rebuild of
+  ours.
 
 ### Installer
 
