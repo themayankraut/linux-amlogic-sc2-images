@@ -179,9 +179,9 @@ if [[ $fwr == no ]]; then
 	apt-get update || die "apt-get update failed (Internet?); nothing else was changed"
 	cand=$(apt-cache policy firmware-realtek | awk '$1 == "Candidate:" {print $2}')
 	[[ -n $cand && $cand != '(none)' ]] ||
-		die "apt offers no firmware-realtek: Debian's non-free-firmware component is missing from /etc/apt/sources.list; nothing else was changed"
+		die "apt offers no firmware-realtek (no Internet, or Debian's non-free-firmware component missing from /etc/apt/sources.list); nothing else was changed"
 	DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install firmware-realtek ||
-		die "installing firmware-realtek failed; nothing else was changed"
+		die "installing firmware-realtek failed (Internet?); nothing else was changed"
 fi
 for f in rtw88/rtw8822c_fw.bin rtl_bt/rtl8822cs_fw.bin rtl_bt/rtl8822cs_config.bin; do
 	[[ -f $MAINROOT/usr/lib/firmware/$f ]] && grep -qx "/usr/lib/firmware/$f" "$MAINROOT/var/lib/dpkg/info/firmware-realtek.list" ||

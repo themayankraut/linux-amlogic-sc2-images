@@ -208,7 +208,7 @@ ok "damaged bundle refused (SHA256SUMS)"
 # 6. apt offers no firmware-realtek: stops after the snapshot, before any tool or the kernel
 mkbox
 TEST_CAND='(none)' U && die "update without a firmware-realtek candidate accepted"
-grep -q 'non-free-firmware component is missing' out && ! grep -q 'install firmware-realtek' "$t/state/log" || die "no-candidate message"
+grep -q 'apt offers no firmware-realtek (no Internet' out && ! grep -q 'install firmware-realtek' "$t/state/log" || die "no-candidate message"
 grep -q 'beta3 rescue env' "$C/usr/local/sbin/jmsc200a-env" && grep -q 'beta3 kernel' "$R/usr/local/sbin/jmsc200a-kernel" &&
 	! grep -q 'kernel install' "$t/state/log" || die "changed after the apt failure"
 ok "no firmware-realtek from apt (sources without non-free-firmware): stops, tools and kernel untouched"

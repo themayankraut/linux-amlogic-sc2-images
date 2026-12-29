@@ -117,7 +117,7 @@ sudo ./update.sh                  # This box is already up to date (0.1.0-beta3.
 | `the boot settings are not in a safe state` | do not continue; report the output of `sudo jmsc200a-env check /dev/env` |
 | `a trial kernel is pending` / `new kernel parameters are pending` | restart, wait two minutes, run it again |
 | `not the same code as the installed ones` | this kernel cannot be installed as an update on this box; report it |
-| `apt offers no firmware-realtek` | add `non-free-firmware` to `/etc/apt/sources.list` (it is there after a normal installation) |
+| `apt-get update failed`, `apt offers no firmware-realtek`, `installing firmware-realtek failed` | the box needs Internet for this step; if it has Internet, check that `/etc/apt/sources.list` has `non-free-firmware` (it is there after a normal installation). Nothing but the snapshot was done; run `update.sh` again |
 | `bundle files are damaged` | download the bundle again and check its `.sha256` |
 | `run this on the installed JMSC200A system` | you are in the rescue system or not on the box; start Debian first |
 
