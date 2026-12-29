@@ -22,6 +22,10 @@
  *                                    native Linux boot chain (same variables as
  *                                    tools/env-reference/mknative_env.py); ML_PARTS_FILE holds one line
  *                                    "blkdevparts=..." (from the unit's Android cmdline)
+ *   jmsc200a-env args-check VALUE    exit 0 if VALUE is acceptable for linux_args (extra kernel
+ *                                    parameters for the main system), else print why
+ *   jmsc200a-env upgrade-chain DEV   replace the beta3 boot chain (paired device trees, no
+ *                                    linux_args) by the current one; refuses any other chain
  *
  * Exit codes: 0 ok, 1 not safe / not found / mismatch, 2 usage or I/O error.
  */
@@ -184,6 +188,15 @@ static int cmd_check(const struct copy *c)
 	printf("lock: %s\n", lock ? lock : "(missing)");
 	printf("bootcmd: %s\n", bootcmd ? bootcmd : "(missing)");
 	printf("linux boot chain: %s\n", u && get(u, "linux_boot") ? "present" : "absent");
+	{
+		const char *mb = u ? get(u, "mainline_boot") : NULL;
+		const char *args = u ? get(u, "linux_args") : NULL;
+
+		printf("linux_args: %s\n", args && *args ? args : "(none)");
+		printf("kernel parameters: %s\n", !mb ? "no Linux boot chain" :
+		       strstr(mb, "${linux_args}") ? "passed to the main system (not the rescue system)" :
+		       "not supported by this boot chain (jmsc200a-kernel args enable)");
+	}
 
 	if (!c[0].crc_ok || !c[1].crc_ok) {
 		printf("NOT SAFE: damaged environment copy\n");
@@ -369,6 +382,152 @@ static int allowed_name(const char *name)
 	return 1;
 }
 
+/*
+ * linux_args: extra kernel parameters for the main system. U-Boot's hush expands
+ * ${linux_args} inside the boot chain and parses the result again (cli_hush.c,
+ * FLAG_REPARSING), so the value must not carry anything the shell could act on:
+ * only [A-Za-z0-9_.,:=+/@-], words separated by single spaces (no quotes, ';', '$',
+ * '\', '#', newlines, braces or other special characters). Parameters that the
+ * boot chain, the slot and partition safety or the automatic recovery rely on are refused.
+ */
+#define ARGS_MAX	256		/* characters */
+#define ARGS_MAX_WORDS	32		/* the chain's setenv has about 17 other words */
+#define CMDLINE_MAX	2048		/* arm64 COMMAND_LINE_SIZE, including the NUL */
+#define CMDLINE_MARGIN	64
+
+static int args_char(char ch)
+{
+	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
+	       (ch && strchr("_.,:=+/@-", ch));
+}
+
+static int key_char(char ch)
+{
+	return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') ||
+	       ch == '_' || ch == '.' || ch == '-';
+}
+
+static const struct { const char *key; int prefix; const char *why; } denied[] = {
+	{ "root", 0, "the boot chain chooses the root file system" },
+	{ "rootfstype", 0, "the boot chain chooses the root file system" },
+	{ "rootflags", 0, "the boot chain chooses the root file system" },
+	{ "rootwait", 0, "the boot chain chooses the root file system" },
+	{ "rootdelay", 0, "the boot chain chooses the root file system" },
+	{ "nfsroot", 0, "the boot chain chooses the root file system" },
+	{ "ro", 0, "the boot chain chooses the root file system" },
+	{ "rw", 0, "the boot chain chooses the root file system" },
+	{ "init", 0, "the boot chain's start-up (slot checks, snapshots) must run" },
+	{ "rdinit", 0, "the boot chain's start-up (slot checks, snapshots) must run" },
+	{ "initrd", 0, "the boot chain's start-up (slot checks, snapshots) must run" },
+	{ "noinitrd", 0, "the boot chain's start-up (slot checks, snapshots) must run" },
+	{ "console", 0, "the serial console is fixed (ttyS0, 921600 baud)" },
+	{ "earlycon", 0, "the serial console is fixed (ttyS0, 921600 baud)" },
+	{ "earlyprintk", 0, "the serial console is fixed (ttyS0, 921600 baud)" },
+	{ "panic", 0, "the restart after a crash is part of the automatic recovery" },
+	{ "nowatchdog", 0, "the restart after a crash is part of the automatic recovery" },
+	{ "nosoftlockup", 0, "the restart after a crash is part of the automatic recovery" },
+	{ "softlockup_panic", 0, "the restart after a crash is part of the automatic recovery" },
+	{ "hardlockup_panic", 0, "the restart after a crash is part of the automatic recovery" },
+	{ "sysctl.kernel.", 1, "kernel settings belong in /etc/sysctl.d (some are part of the automatic recovery)" },
+	{ "mac", 0, "set by the boot chain" },
+	{ "blkdevparts", 0, "the partition map is set by the boot chain (a wrong one could overwrite Android)" },
+	{ "linux_", 1, "set by the boot chain (boot counter)" },
+	{ "ml_", 1, "set by the boot chain" },
+	{ "jmsc200a", 1, "reserved for this project" },
+	{ "j", 1, "reserved for the boot chain (jboot, jroot, jkernel, jshell)" },	/* names without '.' */
+	/* U-Boot shell words: never needed as kernel parameters */
+	{ "if", 0, "U-Boot shell word" }, { "then", 0, "U-Boot shell word" },
+	{ "else", 0, "U-Boot shell word" }, { "elif", 0, "U-Boot shell word" },
+	{ "fi", 0, "U-Boot shell word" }, { "for", 0, "U-Boot shell word" },
+	{ "while", 0, "U-Boot shell word" }, { "until", 0, "U-Boot shell word" },
+	{ "do", 0, "U-Boot shell word" }, { "done", 0, "U-Boot shell word" },
+	{ "case", 0, "U-Boot shell word" }, { "esac", 0, "U-Boot shell word" },
+};
+
+/* 0 if V is acceptable as linux_args; otherwise prints the reason and returns 1 */
+static int check_args(const char *v)
+{
+	size_t n = strlen(v), words = 0;
+
+	if (n > ARGS_MAX) {
+		fprintf(stderr, "too long: %u characters (at most %d)\n", (unsigned)n, ARGS_MAX);
+		return 1;
+	}
+	for (size_t i = 0; i < n; i++) {
+		if (v[i] == ' ') {
+			if (i == 0 || i == n - 1 || v[i + 1] == ' ') {
+				fprintf(stderr, "separate the parameters by single spaces (no leading or trailing space)\n");
+				return 1;
+			}
+		} else if (!args_char(v[i])) {
+			if ((unsigned char)v[i] >= 0x21 && (unsigned char)v[i] <= 0x7e)
+				fprintf(stderr, "character '%c' is not allowed (only letters, digits and _ . , : = + / @ -)\n", v[i]);
+			else
+				fprintf(stderr, "byte 0x%02x is not allowed (only letters, digits and _ . , : = + / @ -)\n", (unsigned char)v[i]);
+			return 1;
+		}
+	}
+	for (const char *p = v; *p; ) {
+		size_t len = strcspn(p, " "), k = strcspn(p, "=");
+		char key[64];
+
+		if (k > len)
+			k = len;
+		if (++words > ARGS_MAX_WORDS) {
+			fprintf(stderr, "too many parameters (at most %d)\n", ARGS_MAX_WORDS);
+			return 1;
+		}
+		if (!key_char(*p) || *p == '_' || *p == '.' || *p == '-') {
+			fprintf(stderr, "'%.*s': a parameter starts with a letter or digit\n", (int)len, p);
+			return 1;
+		}
+		if (k >= sizeof key) {
+			fprintf(stderr, "'%.*s': parameter name too long\n", (int)len, p);
+			return 1;
+		}
+		/* the kernel treats '-' and '_' in names alike */
+		for (size_t i = 0; i < k; i++) {
+			if (!key_char(p[i])) {
+				fprintf(stderr, "'%.*s': a parameter name has only letters, digits, '_', '.' and '-'\n", (int)len, p);
+				return 1;
+			}
+			key[i] = p[i] == '-' ? '_' : (p[i] >= 'A' && p[i] <= 'Z') ? p[i] - 'A' + 'a' : p[i];
+		}
+		key[k] = 0;
+		for (size_t d = 0; d < sizeof denied / sizeof denied[0]; d++) {
+			size_t dl = strlen(denied[d].key);
+
+			if (denied[d].prefix ? !strncmp(key, denied[d].key, dl) &&
+					       (strcmp(denied[d].key, "j") || !strchr(key, '.'))
+					     : !strcmp(key, denied[d].key)) {
+				fprintf(stderr, "'%.*s' is not allowed: %s\n", (int)len, p, denied[d].why);
+				return 1;
+			}
+		}
+		p += len;
+		if (*p == ' ')
+			p++;
+	}
+	return 0;
+}
+
+/* other linux_* values: one word from the same safe set (they are expanded by the chain too) */
+static int check_value(const char *name, const char *v)
+{
+	if (!strcmp(name, "linux_args"))
+		return check_args(v);
+	if (strlen(v) > 64) {
+		fprintf(stderr, "value too long\n");
+		return 1;
+	}
+	for (const char *p = v; *p; p++)
+		if (!args_char(*p)) {
+			fprintf(stderr, "value has a character that is not allowed (only letters, digits and _ . , : = + / @ -)\n");
+			return 1;
+		}
+	return 0;
+}
+
 /* Replace one variable's value in both copies, byte-surgically (all other bytes
  * keep their positions, including any raw CR/LF inside other values).
  * Returns 0 on success, nonzero on error. */
@@ -428,34 +587,34 @@ static int write_and_verify(int fd, const unsigned char *new0, const unsigned ch
  * saveenv during linux_boot updates copy 0 only), copy 0 is the current state
  * and copy 1 is re-synchronised from it. On readback mismatch the original
  * bytes are written back and verified. */
-static int cmd_set(const char *dev, const char *name, const char *value)
+/* Open DEV read-write and load both copies (into c and orig) for a checked edit:
+ * both CRCs must be valid; differing copies are re-synchronised from copy 0.
+ * Returns the fd, or -1 (fd closed) with *rc set. */
+static int open_for_edit(const char *dev, struct copy c[NCOPIES], struct copy orig[NCOPIES], int *rc)
 {
-	static struct copy c[NCOPIES], orig[NCOPIES];
-	int fd;
+	int fd = open(dev, O_RDWR | O_CLOEXEC);
 
-	if (!allowed_name(name)) {
-		fprintf(stderr, "refusing: only linux_* variables may be changed\n");
-		return 2;
-	}
-	fd = open(dev, O_RDWR | O_CLOEXEC);
+	*rc = 2;
 	if (fd < 0) {
 		fprintf(stderr, "%s: %s\n", dev, strerror(errno));
-		return 2;
+		return -1;
 	}
 	for (int i = 0; i < NCOPIES; i++)
 		if (pread_fd(fd, c[i].buf, COPY_SIZE, (off_t)i * COPY_SIZE)) {
 			close(fd);
-			return 2;
+			return -1;
 		}
-	memcpy(orig, c, sizeof orig);
+	memcpy(orig, c, sizeof(struct copy) * NCOPIES);
+	*rc = 1;
 	for (int i = 0; i < NCOPIES; i++) {
 		uint32_t stored = c[i].buf[0] | c[i].buf[1] << 8 | c[i].buf[2] << 16 | (uint32_t)c[i].buf[3] << 24;
 
 		if (crc32(c[i].buf + 4, COPY_SIZE - 4) != stored) {
 			fprintf(stderr, "copy %d has a bad CRC; refusing to write\n", i);
 			close(fd);
-			return 1;
+			return -1;
 		}
+		c[i].crc_ok = walk(&c[i], NULL, NULL) >= 0;
 	}
 	if (memcmp(c[0].buf, c[1].buf, COPY_SIZE)) {
 		/* The vendor U-Boot's saveenv during linux_boot only updates copy 0
@@ -469,24 +628,26 @@ static int cmd_set(const char *dev, const char *name, const char *value)
 		if (!lock0 || strcmp(lock0, UNLOCKED)) {
 			fprintf(stderr, "copies differ and copy 0 is not unlocked; refusing to write\n");
 			close(fd);
-			return 1;
+			return -1;
 		}
 		fprintf(stderr, "note: env copies differ (vendor U-Boot saves copy 0 only); using copy 0 and re-synchronising copy 1\n");
 		memcpy(c[1].buf, c[0].buf, COPY_SIZE);
+		c[1].crc_ok = c[0].crc_ok;
 	}
-	if (splice_var(c, name, value)) {
-		fprintf(stderr, "cannot set %s (not found/insert failed/too large)\n", name);
+	*rc = 0;
+	return fd;
+}
+
+/* Write the edited copies (still unlocked), read them back; on mismatch restore the
+ * original bytes. Closes fd. Returns 0 written, 1 refused/restored, 2 restore failed. */
+static int commit_edit(int fd, struct copy c[NCOPIES], struct copy orig[NCOPIES])
+{
+	const char *lock = get(&c[0], "lock");
+
+	if (!lock || strcmp(lock, UNLOCKED)) {
+		fprintf(stderr, "new content would lose the unlock state; refusing\n");
 		close(fd);
 		return 1;
-	}
-	{
-		const char *lock = get(&c[0], "lock");
-
-		if (!lock || strcmp(lock, UNLOCKED)) {
-			fprintf(stderr, "new content would lose the unlock state; refusing\n");
-			close(fd);
-			return 1;
-		}
 	}
 	if (write_and_verify(fd, c[0].buf, c[1].buf)) {
 		fprintf(stderr, "READBACK MISMATCH; restoring original bytes\n");
@@ -500,6 +661,60 @@ static int cmd_set(const char *dev, const char *name, const char *value)
 		return 1;
 	}
 	close(fd);
+	return 0;
+}
+
+/* length of the main system's kernel command line with linux_args = ARGS (estimate from
+ * the chain's variables; mac and the slot name have fixed lengths) */
+static size_t main_cmdline_len(const struct copy *c, const char *args)
+{
+	const char *ma = get(c, "ml_args"), *mp = get(c, "ml_parts");
+
+	if (!ma || !mp)
+		return 0;
+	/* "ML_ARGS ML_PARTS mac=xx:xx:xx:xx:xx:xx jboot=boot_a linux_tries=N ARGS" */
+	return strlen(ma) + 1 + strlen(mp) + 1 + 21 + 1 + 12 + 1 + 13 + 1 + strlen(args);
+}
+
+static int cmd_set(const char *dev, const char *name, const char *value)
+{
+	static struct copy c[NCOPIES], orig[NCOPIES];
+	int fd, rc;
+
+	if (!allowed_name(name)) {
+		fprintf(stderr, "refusing: only linux_* variables may be changed\n");
+		return 2;
+	}
+	if (check_value(name, value)) {
+		fprintf(stderr, "refusing to set %s\n", name);
+		return 1;
+	}
+	fd = open_for_edit(dev, c, orig, &rc);
+	if (fd < 0)
+		return rc;
+	if (!strcmp(name, "linux_args") && *value) {
+		size_t l = main_cmdline_len(&c[0], value);
+
+		if (!l) {
+			fprintf(stderr, "no Linux boot chain (ml_args, ml_parts) in this env; refusing\n");
+			close(fd);
+			return 1;
+		}
+		if (l + 1 + CMDLINE_MARGIN > CMDLINE_MAX) {
+			fprintf(stderr, "the kernel command line would be too long (%u of %d characters)\n",
+				(unsigned)l, CMDLINE_MAX - 1 - CMDLINE_MARGIN);
+			close(fd);
+			return 1;
+		}
+	}
+	if (splice_var(c, name, value)) {
+		fprintf(stderr, "cannot set %s (not found/insert failed/too large)\n", name);
+		close(fd);
+		return 1;
+	}
+	rc = commit_edit(fd, c, orig);
+	if (rc)
+		return rc;
 	printf("%s=%s (both copies written and verified)\n", name, value);
 	return 0;
 }
@@ -611,6 +826,82 @@ static const char ML_ARGS[] =
 	"coherent_pool=2M softlockup_panic=1 hardlockup_panic=1 "
 	"sysctl.kernel.panic_on_rcu_stall=1 "
 	"jkernel=mainline";
+/*
+ * Extra kernel parameters (linux_args) are appended for the main system only: the rescue
+ * system (linux_root=jroot=cache) never gets them, so a bad parameter cannot block the
+ * recovery. "x${linux_root}" = "x" stays false for the rescue system even if a U-Boot shell
+ * dropped empty words. If this setenv fails (e.g. too many words), bootargs keep the
+ * standard line and the main system starts without the extra parameters.
+ */
+static const char ML_ARGS_STEP[] =
+	"if test \"x${linux_root}\" = \"x\"; then setenv bootargs ${bootargs} ${linux_args}; fi; ";
+
+/* mainline_boot for the inactive boot partition BOOT; with_args 0 = the beta3 chain */
+static void mainline_boot_str(char *out, size_t n, const char *boot, int with_args)
+{
+	snprintf(out, n,
+		 "setenv linux_dtb %#x; if test \"${linux_img}\" = \"0x0\"; then setenv linux_dtb %#x; fi; "
+		 "if store read ${dtb_mem_addr} %s ${linux_dtb} 0x40000; then "
+		 "if fdt addr ${dtb_mem_addr}; then else store read ${dtb_mem_addr} %s %#x 0x40000; fi; "
+		 "if store read ${loadaddr_kernel} %s ${linux_img} %#x; then "
+		 "fdt addr ${dtb_mem_addr}; "
+		 "setenv bootargs ${ml_args} ${ml_parts} mac=${mac} ${linux_root} jboot=%s linux_tries=${linux_tries}; "
+		 "%s"
+		 "bootm ${loadaddr_kernel}; fi; fi; "
+		 "echo mainline_boot: returned, reloading vendor dtb; run common_dtb_load; run storeargs;",
+		 ML_DTB_OFF, ML_FB_DTB_OFF, boot, boot, ML_DTB_OFF, boot, ML_READ_SIZE, boot,
+		 with_args ? ML_ARGS_STEP : "");
+}
+
+/* jmsc200a-env upgrade-chain DEV : give a beta3 installation the current boot chain.
+ * Only the exact beta3 chain (bootcmd, linux_boot and the paired device tree mainline_boot
+ * for this box's inactive slot) is replaced; mainline_boot is the only variable changed.
+ * Same checks as set: both CRCs, unlocked, both copies written, readback, restore. */
+static int cmd_upgrade_chain(const char *dev)
+{
+	static struct copy c[NCOPIES], orig[NCOPIES];
+	char old[1024], cur[1024];
+	const char *boot, *mb, *lb, *bc;
+	int fd, rc;
+
+	fd = open_for_edit(dev, c, orig, &rc);
+	if (fd < 0)
+		return rc;
+	boot = inactive_boot(c);
+	mb = get(&c[0], "mainline_boot");
+	lb = get(&c[0], "linux_boot");
+	bc = get(&c[0], "bootcmd");
+	if (!boot) {
+		fprintf(stderr, "missing, locked or inconsistent slot information; refusing\n");
+		close(fd);
+		return 1;
+	}
+	mainline_boot_str(old, sizeof old, boot, 0);
+	mainline_boot_str(cur, sizeof cur, boot, 1);
+	if (mb && !strcmp(mb, cur) && lb && !strcmp(lb, LINUX_BOOT)) {
+		close(fd);
+		printf("boot chain: already current (kernel parameters supported)\n");
+		return 0;
+	}
+	if (!mb || strcmp(mb, old) || !lb || strcmp(lb, LINUX_BOOT) ||
+	    !bc || strcmp(bc, "run linux_boot; run storeboot")) {
+		fprintf(stderr, "this is not the boot chain of a beta3 installation (paired device trees);\n"
+				"refusing to change it: install the current release with the installer instead\n");
+		close(fd);
+		return 1;
+	}
+	if (splice_var(c, "mainline_boot", cur)) {
+		fprintf(stderr, "cannot replace mainline_boot (too large)\n");
+		close(fd);
+		return 1;
+	}
+	rc = commit_edit(fd, c, orig);
+	if (rc)
+		return rc;
+	printf("boot chain upgraded: mainline_boot now passes linux_args to the main system (%u -> %u characters; both copies written and verified)\n",
+	       (unsigned)strlen(old), (unsigned)strlen(cur));
+	return 0;
+}
 
 /* jmsc200a-env native DEV OUT ML_PARTS_FILE [--tries N]
  * Build the new 8 MiB env image on the box from the unit's own live env, so the
@@ -715,16 +1006,7 @@ bad_parts:
 		fprintf(stderr, "ABORT: boot partition map disagrees with active slot\n");
 		goto out;
 	}
-	snprintf(mainline_boot, sizeof mainline_boot,
-		 "setenv linux_dtb %#x; if test \"${linux_img}\" = \"0x0\"; then setenv linux_dtb %#x; fi; "
-		 "if store read ${dtb_mem_addr} %s ${linux_dtb} 0x40000; then "
-		 "if fdt addr ${dtb_mem_addr}; then else store read ${dtb_mem_addr} %s %#x 0x40000; fi; "
-		 "if store read ${loadaddr_kernel} %s ${linux_img} %#x; then "
-		 "fdt addr ${dtb_mem_addr}; "
-		 "setenv bootargs ${ml_args} ${ml_parts} mac=${mac} ${linux_root} jboot=%s linux_tries=${linux_tries}; "
-		 "bootm ${loadaddr_kernel}; fi; fi; "
-		 "echo mainline_boot: returned, reloading vendor dtb; run common_dtb_load; run storeargs;",
-		 ML_DTB_OFF, ML_FB_DTB_OFF, boot, boot, ML_DTB_OFF, boot, ML_READ_SIZE, boot);
+	mainline_boot_str(mainline_boot, sizeof mainline_boot, boot, 1);
 	if (memcmp(c[0].buf, c[1].buf, COPY_SIZE)) {
 		const char *lock0 = get(&c[0], "lock");
 
@@ -771,6 +1053,7 @@ bad_parts:
 	    splice_var(c, "ml_args", ML_ARGS) ||
 	    splice_var(c, "ml_parts", mlparts) ||
 	    splice_var(c, "linux_tries", triesbuf) ||
+	    splice_var(c, "linux_args", "") ||		/* a fresh installation starts without extra parameters */
 	    (have_update_saved && splice_var(c, "update", update_saved))) {
 		fprintf(stderr, "cannot build env (one variable is too large to fit)\n");
 		goto out;
@@ -823,13 +1106,19 @@ int main(int argc, char **argv)
 	crc_init();
 	if (argc >= 2 && !strcmp(argv[1], "native"))
 		return cmd_native(argc, argv);
+	if (argc == 3 && !strcmp(argv[1], "args-check"))
+		return check_args(argv[2]);
+	if (argc == 3 && !strcmp(argv[1], "upgrade-chain"))
+		return cmd_upgrade_chain(argv[2]);
 
 	if (argc < 3) {
 		fprintf(stderr, "usage: %s check|dump|get|inactive DEV|IMG [NAME]\n"
 				"       %s set DEV NAME VALUE\n"
 				"       %s write DEV IMG CUR_MD5\n"
-				"       %s native DEV OUT ML_PARTS_FILE [--tries N]\n",
-				argv[0], argv[0], argv[0], argv[0]);
+				"       %s native DEV OUT ML_PARTS_FILE [--tries N]\n"
+				"       %s args-check VALUE\n"
+				"       %s upgrade-chain DEV\n",
+				argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
 		return 2;
 	}
 	if (read_all(argv[2], c))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the "native Linux" U-Boot env image for a JMSC200A from its own env dump.
 
-  mknative_env.py LIVE_ENV.img OUT.img [--tries N] [--disable]
+  mknative_env.py LIVE_ENV.img OUT.img [--tries N] [--disable] [--beta3-chain]
 
 LIVE_ENV.img: a full 8 MiB dump of the unit's own env partition (both copies).
 bootcmd = run linux_boot; run storeboot
@@ -18,6 +18,9 @@ returns, `run storeboot` boots Android as before.
 --disable restores bootcmd=run storeboot (keeps the linux_* vars).
 --tries N sets the initial linux_tries (default 0; install stage 1 uses 3 so
 the next boot is the rescue system, which finishes the installation).
+linux_args (extra kernel parameters, main system only) starts empty.
+--beta3-chain builds what beta3 installed (no linux_args), for tests of
+`jmsc200a-env upgrade-chain`.
 
 Safety: refuses unless the source env is unlocked (lock=10100000) and has the
 Amlogic boot chain (storeboot/common_dtb_load/storeargs). Everything beyond the
@@ -60,7 +63,8 @@ ML_ARGS = ("console=ttyS0,921600n8 rw panic=10 loglevel=7 clk_ignore_unused pd_i
            "coherent_pool=2M softlockup_panic=1 hardlockup_panic=1 "
            "sysctl.kernel.panic_on_rcu_stall=1 "
            "jkernel=mainline")
-MAINLINE_BOOT = (
+# beta3 chain (paired device trees, no extra kernel parameters); kept to recognise and test it
+MAINLINE_BOOT_B3 = (
     f'setenv linux_dtb {ML_DTB_OFF:#x}; if test "${{linux_img}}" = "0x0"; then setenv linux_dtb {ML_FB_DTB_OFF:#x}; fi; '
     'if store read ${dtb_mem_addr} @BOOT@ ${linux_dtb} 0x40000; then '
     f'if fdt addr ${{dtb_mem_addr}}; then else store read ${{dtb_mem_addr}} @BOOT@ {ML_DTB_OFF:#x} 0x40000; fi; '
@@ -70,6 +74,13 @@ MAINLINE_BOOT = (
     'bootm ${loadaddr_kernel}; fi; fi; '
     'echo mainline_boot: returned, reloading vendor dtb; run common_dtb_load; run storeargs;'
 )
+# Extra kernel parameters (linux_args, validated by jmsc200a-env) for the main system only:
+# the rescue system (linux_root=jroot=cache) never gets them. If this setenv fails, bootargs
+# keep the standard line.
+ML_ARGS_STEP = 'if test "x${linux_root}" = "x"; then setenv bootargs ${bootargs} ${linux_args}; fi; '
+MAINLINE_BOOT = MAINLINE_BOOT_B3.replace('bootm ${loadaddr_kernel}; fi; fi; ',
+                                         ML_ARGS_STEP + 'bootm ${loadaddr_kernel}; fi; fi; ')
+assert MAINLINE_BOOT.count(ML_ARGS_STEP) == 1
 
 
 def main():
@@ -104,7 +115,8 @@ def main():
                 sys.exit("inconsistent slot, lock or CRC")
         boot = "boot_b" if slot == "_a" else "boot_a"
         put("linux_boot", LINUX_BOOT)
-        put("mainline_boot", MAINLINE_BOOT.replace("@BOOT@", boot))
+        b3 = "--beta3-chain" in sys.argv
+        put("mainline_boot", (MAINLINE_BOOT_B3 if b3 else MAINLINE_BOOT).replace("@BOOT@", boot))
         put("ml_args", ML_ARGS)
         if "--ml-parts" in sys.argv:
             parts = open(sys.argv[sys.argv.index("--ml-parts") + 1]).read().strip()
@@ -117,6 +129,8 @@ def main():
                 sys.exit("boot partition map disagrees with active slot")
         put("bootcmd", "run linux_boot; run storeboot")
         put("linux_tries", tries)
+        if not b3:
+            put("linux_args", "")
     # the one-shot test chain must not stay armed
     if "update_orig" in env:
         put("update", env["update_orig"])
