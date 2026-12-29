@@ -39,7 +39,7 @@ bash "$REPO/build/qemu-binfmt.sh"
 
 PKGS="libgl1-mesa-dri mesa-libgallium libegl-mesa0 libegl1 libgles2 libgbm1
  labwc xwayland swaybg wlr-randr kanshi wdisplays wlopm
- lxqt-session lxqt-panel lxqt-runner lxqt-config lxqt-policykit lxqt-notificationd
+ lxqt-session lxqt-panel lxqt-runner lxqt-config lxqt-about lxqt-policykit lxqt-notificationd
  lxqt-qtplugin lxqt-themes lxqt-sudo pcmanfm-qt gvfs udisks2 systemd-zram-generator qterminal featherpad lximage-qt
  pavucontrol-qt nm-tray blueman qt6-wayland xdg-desktop-portal-lxqt xdg-desktop-portal-wlr
  xdg-user-dirs xdg-utils qt6-style-kvantum qt-style-kvantum-themes breeze-icon-theme
@@ -241,8 +241,8 @@ if grep -qE 'alacritty|bemenu-run|lockscreen|lxqt-config-brightness|amixer' "$S/
 	die "labwc rc.xml: key binding clean-up did not apply (lxqt-wayland-session changed?)"
 fi
 # TV keyboard: Super = LXQt main menu, Super+D = desktop (before the LXQt key bindings)
-if grep -qE '<keybind key="(Super_L|Super_R|W-d)"' "$S/labwc/rc.xml"; then
-	die "labwc rc.xml already binds Super_L/Super_R/W-d (lxqt-wayland-session changed?)"
+if grep -qE '<keybind key="(Super_L|Super_R|W-d|C-A-Delete)"' "$S/labwc/rc.xml"; then
+	die "labwc rc.xml already binds Super_L/Super_R/W-d/C-A-Delete (lxqt-wayland-session changed?)"
 fi
 sed 's/\r$//' "$DD/labwc-tv-keybinds.xml" > "$M/tmp/labwc-tv-keybinds.xml"
 awk -v f="$M/tmp/labwc-tv-keybinds.xml" '
@@ -251,11 +251,14 @@ awk -v f="$M/tmp/labwc-tv-keybinds.xml" '
 rm -f "$M/tmp/labwc-tv-keybinds.xml"
 mv "$S/labwc/rc.xml.new" "$S/labwc/rc.xml"
 [ "$(grep -c 'jmsc200a-lxqt-desktop menu' "$S/labwc/rc.xml")" = 2 ] &&
-	[ "$(grep -c '<keybind key="W-d">' "$S/labwc/rc.xml")" = 1 ] ||
+	[ "$(grep -c '<keybind key="W-d">' "$S/labwc/rc.xml")" = 1 ] &&
+	[ "$(grep -c '<keybind key="C-A-Delete">' "$S/labwc/rc.xml")" = 1 ] ||
 	die "labwc rc.xml: TV key bindings not inserted (no <keybind key=\"W-p\">?)"
 crlf "$DD/labwc-autostart" "$S/labwc/autostart"
 crlf "$DD/labwc-environment" "$S/labwc/environment"
-printf '[General]\n__userfile__=true\ncompositor=labwc\n' > "$S/lxqt/session.conf"
+# leave_confirmation: Shutdown/Reboot/Logout (menu entries, Leave dialog) ask first: on a TV
+# used with a keyboard a stray Enter must not switch the box off (LXQt's default, made explicit)
+printf '[General]\n__userfile__=true\ncompositor=labwc\nleave_confirmation=true\n' > "$S/lxqt/session.conf"
 # lxqt-session's xscreensaver entry: xscreensaver is not in the image (nothing to start)
 mkdir -p "$S/autostart"
 printf '[Desktop Entry]\nType=Application\nName=XScreenSaver\nHidden=true\n' \
@@ -277,6 +280,37 @@ sed -e 's/^panelSize=.*/panelSize=48/' -e 's/^iconSize=.*/iconSize=32/' "$PANEL"
 grep -q '^panelSize=' "$S/lxqt/panel.conf" ||
 	sed -i '/^\[panel1\]/a panelSize=48\niconSize=32' "$S/lxqt/panel.conf"
 grep -q '^panelSize=48' "$S/lxqt/panel.conf" || die "panel.conf: panelSize not set"
+# ... without the plugins that do nothing on labwc (Desktop switcher shows "n/a": no workspace
+# support in lxqt-panel's wlroots backend; Show desktop is a no-op there, Super+D does it; the
+# X11 system tray skips itself on Wayland, status icons are in the status notifier), and with
+# Quick Launch filled (Firefox, Kodi, file manager, terminal) instead of "Drop application icons here"
+QL_APPS="/usr/share/applications/firefox.desktop /usr/local/share/applications/jmsc200a-kodi.desktop
+ /usr/share/applications/pcmanfm-qt.desktop /usr/share/applications/qterminal.desktop"
+for a in $QL_APPS; do [ -f "$M$a" ] || die "Quick Launch: $a not in the image"; done
+# shellcheck disable=SC2086
+awk -v apps="$(echo $QL_APPS)" '
+	BEGIN { n = split(apps, a, " "); drop["desktopswitch"] = drop["showdesktop"] = drop["tray"] = 1 }
+	/^\[/ { sec = substr($0, 2, length($0) - 2); skip = (sec in drop); if (skip) next }
+	skip { next }
+	sec == "panel1" && /^plugins=/ {
+		m = split(substr($0, 9), p, ","); out = ""
+		for (i = 1; i <= m; i++) {
+			gsub(/^[ \t]+|[ \t]+$/, "", p[i])	# LXQt writes "a, b, c"
+			if (p[i] != "" && !(p[i] in drop)) out = out (out == "" ? "" : ",") p[i]
+		}
+		print "plugins=" out; next
+	}
+	{ print }
+	sec == "quicklaunch" && /^type=quicklaunch$/ {
+		for (i = 1; i <= n; i++) print "apps\\" i "\\desktop=" a[i]
+		print "apps\\size=" n
+	}' "$S/lxqt/panel.conf" > "$S/lxqt/panel.conf.new"
+mv "$S/lxqt/panel.conf.new" "$S/lxqt/panel.conf"
+if grep -qE '^plugins=.*(desktopswitch|showdesktop|tray)|^\[(desktopswitch|showdesktop|tray)\]' "$S/lxqt/panel.conf" ||
+	! grep -q '^plugins=fancymenu,' "$S/lxqt/panel.conf" ||
+	[ "$(grep -c '^apps\\[0-9]*\\desktop=' "$S/lxqt/panel.conf")" != 4 ]; then
+	die "panel.conf: plugin clean-up or Quick Launch did not apply (LXQt default panel changed?)"
+fi
 # desktop icons: Home, Trash and Computer (gvfs + udisks2); no Network, which needs gvfs-backends
 # and Samba (not in the image). pcmanfm-qt reads only the user profile once ~/.config/pcmanfm-qt/lxqt
 # exists, so the whole LXQt profile is copied (wallpaper and the rest unchanged)

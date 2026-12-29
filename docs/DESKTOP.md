@@ -67,6 +67,9 @@ a USB receiver or a Bluetooth keyboard remote.
 | Keys | What it does |
 |---|---|
 | Super (press and release) | Open or close the LXQt main menu; arrows, Enter, or type to search |
+| In the menu: type `shutdown`, `reboot` or `logout`, Enter | Shut down, restart or log out (asks first); `leave` opens the Leave dialog |
+| In the menu: Tab, then Space | The buttons at the top: Tab twice = Configuration Center, three times = Leave, then Space (Enter does not press them) |
+| Ctrl+Alt+Delete | Leave dialog: log out, shut down, reboot (arrows + Enter or Space; Escape cancels) |
 | Super+D | Minimize all windows: back to the desktop icons |
 | Arrow keys, Enter (on the desktop) | Select and open Home, Trash, Computer and other desktop icons |
 | Alt+Tab | Next window (also minimized ones) |
@@ -80,7 +83,12 @@ a USB receiver or a Bluetooth keyboard remote.
 | Ctrl+Shift+R | Reload the labwc settings (`~/.config/labwc/rc.xml`) |
 
 The keys are set in `~/.config/labwc/rc.xml` (`<keyboard>` section); log out and in again
-after changing it, or press Ctrl+Shift+R.
+after changing it, or press Ctrl+Shift+R. In the Leave dialog, Suspend and Hibernate are shown
+greyed out (not available on this box), and Lock screen is not set up (no screen locker is
+installed). Shut down, Reboot and Log out always ask first; Escape or No cancels.
+
+The panel's Quick Launch buttons next to the menu start Firefox, Kodi, the file manager and the
+terminal (right click on a button to remove it; drag a menu entry onto the panel to add one).
 
 From another computer (SSH, see the README): `sudo systemctl start jmsc200a-switch-session@lxqt.service`
 starts a fresh desktop session on the TV, and `... @kodi.service` switches to Kodi.

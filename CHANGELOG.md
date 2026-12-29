@@ -306,6 +306,15 @@ How to read the marks:
   this labwc build until Debian ships a newer labwc (0.8.4 or later), which
   then replaces it; a Debian update of labwc 0.8.3 would need a rebuild of
   ours.
+- **Panel and leaving by keyboard:** the panel no longer shows "n/a" (the
+  desktop switcher, which labwc's panel backend does not support) or a Show
+  desktop button that does nothing (Super+D does it); Quick Launch starts
+  Firefox, Kodi, the file manager and the terminal. Ctrl+Alt+Delete opens
+  the Leave dialog (shut down, reboot, log out; arrows, Enter, Escape); in
+  the menu, typing `shutdown`, `reboot`, `logout` or `leave` works too, and
+  these always ask first. The menu's About button works (lxqt-about added).
+  *Tested on the box* (keyboard), except the About button (lxqt-about
+  comes with the image).
 
 ### Installer
 

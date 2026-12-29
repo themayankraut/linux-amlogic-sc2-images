@@ -15,3 +15,8 @@
       </action>
       <action name="Execute" command="/usr/local/bin/jmsc200a-lxqt-desktop focus" />
     </keybind>
+    <!-- Ctrl+Alt+Delete: the Leave dialog (shut down, reboot, log out; arrows + Enter,
+         Escape cancels), also for keyboards without a power key -->
+    <keybind key="C-A-Delete">
+      <action name="Execute" command="lxqt-leave" />
+    </keybind>
