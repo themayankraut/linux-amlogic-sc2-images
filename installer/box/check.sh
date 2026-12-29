@@ -79,33 +79,38 @@ else
 		&& say WARN "boot settings: a Linux boot chain is already installed"
 fi
 
-# 8. Wi-Fi chip (SDIO IDs). Supported: RTL8822ES 024c:a822. Others: no Wi-Fi, not fatal.
-chip=""
-for d in /sys/bus/sdio/devices/*; do
-	[ -r "$d/vendor" ] || continue
-	id="$(sed 's/^0x//' "$d/vendor"):$(sed 's/^0x//' "$d/device")"
-	case "$id" in *:*) chip="$chip $id" ;; esac
-done
+# 8. Wi-Fi chip (SDIO IDs). Supported: RTL8822ES 024c:a822 (firmware from this box's Android) and
+# RTL8822CS 024c:c822 (firmware from Debian's firmware-realtek). Others: no Wi-Fi, not fatal.
+chip=$(sdio_ids)
 case "$chip" in
 *024c:a822*) say PASS "Wi-Fi chip: RTL8822ES (024c:a822)" ;;
+*024c:c822*) say PASS "Wi-Fi chip: RTL8822CS (024c:c822), supported via firmware-realtek (user-tested)" ;;
 "") say WARN "Wi-Fi chip: none found on SDIO (powered off by Android?)" ;;
-*) say WARN "Wi-Fi chip:$chip is not the tested RTL8822ES: Wi-Fi/Bluetooth will not work" ;;
+*) say WARN "Wi-Fi chip:$chip is not a supported chip (RTL8822ES, RTL8822CS): Wi-Fi/Bluetooth will not work" ;;
 esac
 
-# 9. Wi-Fi / Bluetooth firmware sources on this unit (missing = no Wi-Fi/BT later, not fatal)
-bt=""
-for f in /vendor/firmware/rtl8822es_8822cs_fw /vendor/firmware/rtl8822es_fw /vendor/firmware/rtl8822e_8822c_fw; do
-	[ -f "$f" ] && bt="$bt $(basename $f)" && break
-done
-for f in /vendor/firmware/rtl8822es_8822cs_config /vendor/firmware/rtl8822es_config /vendor/firmware/rtl8822e_8822c_config; do
-	[ -f "$f" ] && bt="$bt $(basename $f)" && break
-done
-[ -n "$bt" ] && say PASS "Bluetooth firmware source:$bt" || say WARN "Bluetooth firmware source: not found"
-wf=""
-for c in /vendor/lib/modules/8822es.ko /vendor/lib/modules/8822cs.ko /vendor/lib/modules/8822e.ko; do
-	[ -f "$c" ] && wf="$wf $(basename $c)" && break
-done
-[ -n "$wf" ] && say PASS "Wi-Fi driver source:$wf" || say WARN "Wi-Fi driver source: not found"
+# 9. Wi-Fi / Bluetooth firmware sources on this unit (missing = no Wi-Fi/BT later, not fatal).
+# Only the RTL8822ES needs them; the RTL8822CS firmware comes with the image.
+if es_fw_wanted "$chip"; then
+	bt=""
+	for f in /vendor/firmware/rtl8822es_8822cs_fw /vendor/firmware/rtl8822es_fw /vendor/firmware/rtl8822e_8822c_fw; do
+		[ -f "$f" ] && bt="$bt $(basename $f)" && break
+	done
+	for f in /vendor/firmware/rtl8822es_8822cs_config /vendor/firmware/rtl8822es_config /vendor/firmware/rtl8822e_8822c_config; do
+		[ -f "$f" ] && bt="$bt $(basename $f)" && break
+	done
+	[ -n "$bt" ] && say PASS "Bluetooth firmware source:$bt" || say WARN "Bluetooth firmware source: not found"
+	wf=""
+	for c in /vendor/lib/modules/8822es.ko /vendor/lib/modules/8822cs.ko /vendor/lib/modules/8822e.ko; do
+		[ -f "$c" ] && wf="$wf $(basename $c)" && break
+	done
+	[ -n "$wf" ] && say PASS "Wi-Fi driver source:$wf" || say WARN "Wi-Fi driver source: not found"
+else
+	case "$chip" in
+	*024c:c822*) say INFO "Wi-Fi/Bluetooth firmware: comes with the image (Debian firmware-realtek); nothing taken from Android" ;;
+	*) say INFO "Wi-Fi/Bluetooth firmware: none taken from Android (chip not supported)" ;;
+	esac
+fi
 
 # 10. free space needed for backup/stage1 payload (the backup is ~4 GB)
 dk=$(df -k /data 2>/dev/null | awk 'NR==2 {print $4}')

@@ -73,28 +73,36 @@ echo "   user: $(sed -n 's/^USER=//p' install-user)"
 
 step "Wi-Fi / Bluetooth firmware from this box's own Android"
 rm -rf fw; mkdir -p fw || fail "mkdir fw"
-KO=""
-for c in /vendor/lib/modules/8822es.ko /vendor/lib/modules/8822cs.ko /vendor/lib/modules/8822e.ko; do
-	[ -f "$c" ] && KO=$c && break
-done
-if [ -n "$KO" ] && $D/jmsc200a-fw "$KO" fw >/dev/null 2>&1 && [ -s fw/rtw8822e_fw.bin ]; then
-	echo "   Wi-Fi firmware: $(stat -c %s fw/rtw8822e_fw.bin) bytes from $KO"
+CHIP=$(sdio_ids)
+if ! es_fw_wanted "$CHIP"; then
+	case "$CHIP" in
+	*024c:c822*) echo "   RTL8822CS (024c:c822): its firmware comes with the image (Debian firmware-realtek)" ;;
+	*) echo "   NOTE: Wi-Fi chip$CHIP is not supported; Wi-Fi and Bluetooth will not work (Ethernet does)" ;;
+	esac
 else
-	echo "   NOTE: no Wi-Fi firmware found; Wi-Fi will not work (Ethernet does)"
-	rm -f fw/rtw8822e_fw.bin fw/rtw8822e_wow_fw.bin
-fi
-BTF=""; BTC=""
-for c in /vendor/firmware/rtl8822es_8822cs_fw /vendor/firmware/rtl8822es_fw /vendor/firmware/rtl8822e_8822c_fw; do
-	[ -f "$c" ] && BTF=$c && break
-done
-for c in /vendor/firmware/rtl8822es_8822cs_config /vendor/firmware/rtl8822es_config /vendor/firmware/rtl8822e_8822c_config; do
-	[ -f "$c" ] && BTC=$c && break
-done
-if [ -n "$BTF" ] && [ -n "$BTC" ]; then
-	cp "$BTF" fw/rtl8822es_fw.bin && cp "$BTC" fw/rtl8822es_config.bin || fail "copy Bluetooth firmware"
-	echo "   Bluetooth firmware: from $BTF"
-else
-	echo "   NOTE: no Bluetooth firmware found; Bluetooth will not work"
+	KO=""
+	for c in /vendor/lib/modules/8822es.ko /vendor/lib/modules/8822cs.ko /vendor/lib/modules/8822e.ko; do
+		[ -f "$c" ] && KO=$c && break
+	done
+	if [ -n "$KO" ] && $D/jmsc200a-fw "$KO" fw >/dev/null 2>&1 && [ -s fw/rtw8822e_fw.bin ]; then
+		echo "   Wi-Fi firmware: $(stat -c %s fw/rtw8822e_fw.bin) bytes from $KO"
+	else
+		echo "   NOTE: no Wi-Fi firmware found; Wi-Fi will not work (Ethernet does)"
+		rm -f fw/rtw8822e_fw.bin fw/rtw8822e_wow_fw.bin
+	fi
+	BTF=""; BTC=""
+	for c in /vendor/firmware/rtl8822es_8822cs_fw /vendor/firmware/rtl8822es_fw /vendor/firmware/rtl8822e_8822c_fw; do
+		[ -f "$c" ] && BTF=$c && break
+	done
+	for c in /vendor/firmware/rtl8822es_8822cs_config /vendor/firmware/rtl8822es_config /vendor/firmware/rtl8822e_8822c_config; do
+		[ -f "$c" ] && BTC=$c && break
+	done
+	if [ -n "$BTF" ] && [ -n "$BTC" ]; then
+		cp "$BTF" fw/rtl8822es_fw.bin && cp "$BTC" fw/rtl8822es_config.bin || fail "copy Bluetooth firmware"
+		echo "   Bluetooth firmware: from $BTF"
+	else
+		echo "   NOTE: no Bluetooth firmware found; Bluetooth will not work"
+	fi
 fi
 
 wr_boot() { # FILE OFFSET_MIB WHAT

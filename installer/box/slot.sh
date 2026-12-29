@@ -41,3 +41,25 @@ EOF
 	done
 	echo "blkdevparts=mmcblk0:$out"
 }
+
+# Wi-Fi/Bluetooth chip: the SDIO IDs as " vendor:device ..." (e.g. " 024c:a822"), empty when
+# Android has the chip powered off. SDIO_DEVICES: other sysfs directory (tests).
+sdio_ids() {
+	ids=""
+	for d in "${SDIO_DEVICES:-/sys/bus/sdio/devices}"/*; do
+		[ -r "$d/vendor" ] || continue
+		ids="$ids $(sed 's/^0x//' "$d/vendor"):$(sed 's/^0x//' "$d/device")"
+	done
+	echo "$ids"
+}
+
+# Whether stage 1 takes the RTL8822ES firmware from the box's Android: on the RTL8822ES
+# (024c:a822), and when no chip is visible (as before: it may be an RTL8822ES that Android
+# powered off). Not on the RTL8822CS (024c:c822: Debian's firmware-realtek, in the image)
+# or other chips, where it would only store useless RTL8822ES files.
+es_fw_wanted() { # SDIO_IDS
+	case "$1" in
+	*024c:a822*|"") return 0 ;;
+	*) return 1 ;;
+	esac
+}
