@@ -27,7 +27,7 @@ URL=https://github.com/chewitt/ffmpeg/archive/$COMMIT.tar.gz
 SHA256=eed6678e9a1877a5bd36b7ea85c510a41f17c172f045153ec8f177bf477f4fc1
 PREFIX=/opt/jmsc200a-media
 PKG=jmsc200a-ffmpeg-v4l2request
-VER=9.0.2+armsoc${COMMIT:0:7}-4jmsc1
+VER=9.0.2+armsoc${COMMIT:0:7}-5jmsc1
 log() { echo "[ffmpeg $(date +%H:%M:%S)] $*"; }
 die() { echo "build-ffmpeg-v4l2request: $*" >&2; exit 1; }
 
@@ -55,7 +55,7 @@ B=/build/ffmpeg
 rm -rf "$CH$B"; mkdir -p "$CH$B"
 tar -C "$CH$B" --strip-components=1 -xzf "$TB"
 # JMSC200A fixes (patch headers say why): H.264 scaling-matrix flag only for real matrices,
-# AV1 V4L2 request hwaccel not offered (AV1 in software)
+# AV1 and VP9 V4L2 request hwaccels not offered (AV1 and VP9 in software)
 PATCHES=
 for p in "$(dirname "$0")"/patches/ffmpeg-v4l2request/*.patch; do
 	log "patch $(basename "$p")"

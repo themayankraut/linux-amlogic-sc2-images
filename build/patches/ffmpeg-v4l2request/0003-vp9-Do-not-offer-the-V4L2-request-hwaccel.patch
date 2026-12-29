@@ -1,0 +1,55 @@
+From: Mayank Raut <msingh2127@gmail.com>
+Date: Sun, 27 Dec 2026 18:00:00 +0000
+Subject: [PATCH] avcodec/vp9: Do not offer the V4L2 request hwaccel (JMSC200A)
+
+The Amlogic SC2 decoder (aml-vdec-drv) turns down every VP9 frame that
+needs backward probability adaptation (refresh_frame_context set,
+frame_parallel_decoding_mode and error_resilient_mode clear), which is
+libvpx's default encoding and what YouTube serves. Such frames come
+back with V4L2_BUF_FLAG_ERROR and are shown undecoded (green); there is
+no fall-back to software.
+
+Leave the V4L2 request entry out of the VP9 decoder's hardware configs
+and pixel formats. Kodi's DRM PRIME decoder then finds no hardware
+config for VP9 and decodes it with this native decoder in software.
+The hwaccel stays compiled, unused. Not for upstream; drop once the
+driver adapts the probabilities itself.
+
+Written with the help of Claude Opus (Anthropic).
+---
+--- a/libavcodec/vp9.c	2026-12-27 17:43:24.439475650 +0000
++++ b/libavcodec/vp9.c	2026-12-27 17:43:24.713883049 +0000
+@@ -40,6 +40,15 @@
+ #include "vp9.h"
+ #include "vp9data.h"
+ #include "vp9dec.h"
++
++/*
++ * JMSC200A: the VP9 V4L2 request hwaccel is not offered. The Amlogic SC2
++ * decoder (aml-vdec-drv) turns down every frame that needs backward
++ * probability adaptation (libvpx's default, and YouTube's), and the frame
++ * then comes back undecoded (green) instead of failing over to software.
++ * VP9 is decoded by this native decoder in software.
++ */
++#define JMSC200A_NO_VP9_V4L2REQUEST 1
+ #include "vpx_rac.h"
+ #include "libavutil/attributes.h"
+ #include "libavutil/avassert.h"
+@@ -215,7 +224,7 @@
+ #if CONFIG_VP9_VULKAN_HWACCEL
+             *fmtp++ = AV_PIX_FMT_VULKAN;
+ #endif
+-#if CONFIG_VP9_V4L2REQUEST_HWACCEL
++#if CONFIG_VP9_V4L2REQUEST_HWACCEL && !JMSC200A_NO_VP9_V4L2REQUEST
+             *fmtp++ = AV_PIX_FMT_DRM_PRIME;
+ #endif
+             break;
+@@ -1964,7 +1973,7 @@
+ #if CONFIG_VP9_VULKAN_HWACCEL
+                                HWACCEL_VULKAN(vp9),
+ #endif
+-#if CONFIG_VP9_V4L2REQUEST_HWACCEL
++#if CONFIG_VP9_V4L2REQUEST_HWACCEL && !JMSC200A_NO_VP9_V4L2REQUEST
+                                HWACCEL_V4L2REQUEST(vp9),
+ #endif
+                                NULL
