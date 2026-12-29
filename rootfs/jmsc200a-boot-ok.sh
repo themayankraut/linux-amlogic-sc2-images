@@ -65,6 +65,21 @@ if [ -b /dev/cache ]; then
 			exit 1
 		fi
 	fi
+	# New kernel parameters (jmsc200a-kernel args): this main-system boot started completely with
+	# them, so the previous ones are no longer needed for the rescue system's repair.
+	if [ -f "$D/args-trial" ]; then
+		args=$($E get "$DEV" linux_args 2>/dev/null)
+		rm -f "$D/args-trial" && sync
+		echo "jmsc200a-boot-ok: kernel parameters confirmed: ${args:-(none)}"
+		set -f
+		for w in $args; do
+			case " $(cat /proc/cmdline) " in
+			*" $w "*) ;;
+			*) echo "jmsc200a-boot-ok: note: '$w' is not on this boot's command line"; break ;;
+			esac
+		done
+		set +f
+	fi
 	if [ "$mounted" = 1 ]; then
 		umount "$CACHE" || exit 1
 		trap - EXIT

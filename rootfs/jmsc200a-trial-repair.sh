@@ -1,8 +1,8 @@
 #!/bin/sh
-# Rescue system: an unconfirmed trial kernel (jmsc200a-kernel install) did not
-# finish booting, so restore the good kernel to the inactive boot partition, clear the trial state,
-# reset the boot counter and restart. Runs once at every rescue boot; does
-# nothing when no kernel update is pending.
+# Rescue system: an unconfirmed trial kernel (jmsc200a-kernel install) or unconfirmed kernel
+# parameters (jmsc200a-kernel args) did not finish booting, so restore the good kernel to the
+# inactive boot partition and/or the previous parameters, clear the trial state, reset the boot
+# counter and restart. Runs once at every rescue boot; does nothing when nothing is pending.
 D=/var/lib/jmsc200a
 GOOD=$D/good-kernel/boot-ml.img
 BA=/dev/jmsc200a-boot
@@ -11,7 +11,30 @@ LOG=/var/log/jmsc200a-trial.log
 
 log() { echo "jmsc200a-trial-repair: $*"; echo "$(date -u) $*" >> "$LOG" 2>/dev/null; }
 
-[ -f "$D/kernel-trial" ] || exit 0
+[ -f "$D/kernel-trial" ] || [ -f "$D/args-trial" ] || exit 0
+
+restart() {
+	if [ -x "$ENVTOOL" ]; then
+		"$ENVTOOL" set /dev/env linux_tries 0 >> "$LOG" 2>&1 || log "could not reset linux_tries"
+	fi
+	log "$1; rebooting"
+	sync
+	sleep 2
+	reboot
+	exit 0
+}
+
+# kernel parameters first: the previous (last confirmed) ones, checked again by jmsc200a-env
+if [ -f "$D/args-trial" ]; then
+	prev=$(head -n 1 "$D/args-trial")
+	log "kernel parameters '$("$ENVTOOL" get /dev/env linux_args 2>/dev/null)' were not confirmed; restoring '${prev}'"
+	if ! "$ENVTOOL" set /dev/env linux_args "$prev" >> "$LOG" 2>&1; then
+		log "could not restore the kernel parameters; not rebooting"; exit 1
+	fi
+	rm -f "$D/args-trial" "$D/args-trial.new"
+	sync
+	[ -f "$D/kernel-trial" ] || restart "previous kernel parameters restored"
+fi
 
 log "trial kernel $(cat "$D/kernel-trial") was not confirmed; restoring the good kernel"
 if [ ! -b "$BA" ]; then log "no $BA; cannot restore"; exit 1; fi
@@ -44,10 +67,4 @@ elif [ "$(wc -w < "$D/kernel-trial")" -ge 4 ]; then
 fi
 rm -f "$D/kernel-trial" "$D/trial.img" "$D/trial.dtb" "$D/kernel-trial.new"
 sync
-if [ -x "$ENVTOOL" ]; then
-	"$ENVTOOL" set /dev/env linux_tries 0 >> "$LOG" 2>&1 || log "could not reset linux_tries"
-fi
-log "good kernel restored ($md, $sz bytes); rebooting"
-sync
-sleep 2
-reboot
+restart "good kernel restored ($md, $sz bytes)"

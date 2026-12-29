@@ -13,6 +13,9 @@ BA=/dev/jmsc200a-boot
 	echo "== kernel: $(uname -r)"
 	echo "== eMMC"
 	/usr/local/sbin/jmsc200a-emmc-id 2>&1
+	echo "== kernel parameters (main system only)"
+	/usr/local/sbin/jmsc200a-env check /dev/env 2>&1 | grep -E '^(linux_args|kernel parameters):'
+	cat /var/lib/jmsc200a/args-trial 2>/dev/null | sed 's/^/pending, previous: /'
 	echo "== failed units"
 	systemctl --failed --no-pager 2>&1 | head -20
 	echo "== network"

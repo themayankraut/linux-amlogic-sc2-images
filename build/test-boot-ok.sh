@@ -61,4 +61,17 @@ printf 'newtree' | dd of=boot.img bs=1M seek=48 conv=notrunc status=none
 sh confirm.sh
 [[ $(cat "$d/good-kernel/boot-ml.img") == trial2 && $(cat "$d/good-kernel/fire.dtb") == newtree ]]
 [[ ! -e $d/kernel-trial && ! -e $d/trial.dtb && -f confirmed ]]
+# new kernel parameters (jmsc200a-kernel args): kept while a kernel trial fails, confirmed after
+# a complete start of the main system
+rm -f confirmed env.log
+printf 'loglevel=4\n' > "$d/args-trial"
+printf 'trial3' > "$d/trial.img"
+printf '%s 6\n' "$(md5sum < "$d/trial.img" | cut -d' ' -f1)" > "$d/kernel-trial"
+echo 'linux_tries=1 quiet' > cmdline
+if sh confirm.sh; then echo 'unexpected promotion of a mismatching trial'; exit 1; fi
+[[ -f $d/args-trial && ! -e confirmed ]]
+rm -f "$d/kernel-trial" "$d/trial.img"
+sh confirm.sh > out
+[[ ! -e $d/args-trial && -f confirmed && $(cat env.log) == 'set env.img linux_tries 0' ]]
+grep -q 'kernel parameters confirmed' out
 echo 'BOOT CONFIRMATION TEST PASS'
