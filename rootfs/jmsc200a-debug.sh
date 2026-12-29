@@ -11,6 +11,8 @@ BA=/dev/jmsc200a-boot
 {
 	echo "== jmsc200a rescue diagnostics $(date)"
 	echo "== kernel: $(uname -r)"
+	echo "== eMMC"
+	/usr/local/sbin/jmsc200a-emmc-id 2>&1
 	echo "== failed units"
 	systemctl --failed --no-pager 2>&1 | head -20
 	echo "== network"

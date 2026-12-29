@@ -13,6 +13,11 @@ tester saw it on their own box, not on the author's.
   installed by hand: Wi-Fi connected, Bluetooth scan worked. On a box installed with beta3:
   `sudo apt install firmware-realtek`, then restart.
 - [[MARK-HS400]]
+- **eMMC model and firmware in every report:** the installer's box check (options 1 and 2), its
+  diagnostics (option 4) and the rescue system's logs print the eMMC's name, manufacturer and
+  OEM ID, revisions, firmware version and date (for example `name: BJTD4R`,
+  `manfid: 0x000015`, Samsung). On an installed system: `jmsc200a-emmc-id`. Read-only.
+  Checked offline (simulated sysfs); on the box: *Pending*.
 
 ## 0.1.0-beta3 (pre-release, 2026-12-26)
 

@@ -87,6 +87,34 @@ has "ES: extraction attempted (no Android here: NOTE)" "$out" "NOTE: no Wi-Fi fi
 sdio 02d0:4359; out=$(run_stage1)
 has "other: not supported note" "$out" "Wi-Fi chip 02d0:4359 is not supported"
 
+echo "--- eMMC identity (emmc_id, check.sh) ---"
+export EMMC_DEV="$T/emmc"; mkdir -p "$EMMC_DEV"
+printf 'BJTD4R\n' > "$EMMC_DEV/name"; printf '0x000015\n' > "$EMMC_DEV/manfid"
+printf '0x0100\n' > "$EMMC_DEV/oemid"; printf '0x4\n' > "$EMMC_DEV/prv"
+printf '0x0\n' > "$EMMC_DEV/fwrev"; printf '0x300000000000000\n' > "$EMMC_DEV/firmware_version"
+printf '0x8\n' > "$EMMC_DEV/rev"; printf '06/2021\n' > "$EMMC_DEV/date"
+out=$(emmc_id)
+expect "all fields" "$out" "name: BJTD4R
+manfid: 0x000015
+oemid: 0x0100
+prv: 0x4
+fwrev: 0x0
+firmware_version: 0x300000000000000
+rev: 0x8
+date: 06/2021"
+rm -f "$EMMC_DEV/firmware_version" "$EMMC_DEV/rev"
+out=$(emmc_id)
+has "missing field: unknown" "$out" "firmware_version: unknown"
+has "other fields still shown" "$out" "name: BJTD4R"
+out=$(EMMC_DEV="$T/none"; emmc_id)
+expect "no eMMC directory: 8 lines, all unknown" "$(echo "$out" | grep -c ': unknown$')" "8"
+grep 'emmc_id |' box/check.sh > "$T/check-emmc.sh"
+expect "check.sh calls emmc_id once" "$(wc -l < "$T/check-emmc.sh" | tr -d ' ')" "1"
+out=$( . "$T/check-emmc.sh" )
+has "check.sh: INFO name line" "$out" "INFO eMMC name: BJTD4R"
+has "check.sh: INFO prv line" "$out" "INFO eMMC prv: 0x4"
+lacks "check.sh: never FAIL" "$out" "FAIL"
+
 echo ""
 echo "$pass passed, $fail failed"
 [ "$fail" = 0 ]

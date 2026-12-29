@@ -351,6 +351,8 @@ step_diagnose() {
 	head_ "Diagnostics from the box (read-only)"
 	f=$HERE/diagnostics-$(date +%Y%m%d-%H%M%S).txt
 	root "E=$D/jmsc200a-env
+echo '== eMMC'; s=\$(blockdev --getsize64 /dev/block/mmcblk0 2>/dev/null); echo \"size: \${s:-unknown}\${s:+ bytes}\"
+for f in name manfid oemid prv fwrev firmware_version rev date; do v=\$(cat /sys/block/mmcblk0/device/\$f 2>/dev/null); echo \"\$f: \${v:-unknown}\"; done
 case \$(getprop ro.boot.slot_suffix) in _a) B=/dev/block/by-name/boot_b ;; _b) B=/dev/block/by-name/boot_a ;; *) exit 1 ;; esac
 echo '== boot settings'; [ -x \$E ] && \$E check /dev/block/by-name/env | grep -v '^bootcmd'
 [ -x \$E ] && for v in linux_tries linux_off linux_next; do echo \"\$v=\$(\$E get /dev/block/by-name/env \$v 2>/dev/null)\"; done

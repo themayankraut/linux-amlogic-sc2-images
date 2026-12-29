@@ -540,6 +540,8 @@ function Step-Diagnose {
 	Head "Diagnostics from the box (read-only)"
 	$f = Join-Path $Here ("diagnostics-{0:yyyyMMdd-HHmmss}.txt" -f (Get-Date))
 	$out = Invoke-Root @"
+echo "== eMMC"; s=`$(blockdev --getsize64 /dev/block/mmcblk0 2>/dev/null); echo "size: `${s:-unknown}`${s:+ bytes}"
+for f in name manfid oemid prv fwrev firmware_version rev date; do v=`$(cat /sys/block/mmcblk0/device/`$f 2>/dev/null); echo "`$f: `${v:-unknown}"; done
 case `$(getprop ro.boot.slot_suffix) in _a) B=/dev/block/by-name/boot_b ;; _b) B=/dev/block/by-name/boot_a ;; *) exit 1 ;; esac
 E=$D/jmsc200a-env
 echo "== boot counter / settings"

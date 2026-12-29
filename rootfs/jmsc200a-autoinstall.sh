@@ -12,6 +12,7 @@ LOG=/var/log/jmsc200a-install.log
 rm -f "$M"
 sync
 echo "== jmsc200a stage 2 $(date)" >> "$LOG"
+/usr/local/sbin/jmsc200a-emmc-id >> "$LOG" 2>&1
 /usr/local/sbin/jmsc200a-stage2 /var/lib/jmsc200a/payload 2>&1 | tee -a "$LOG"
 # stage 2 reboots on success; reaching this line means it stopped
 echo "STAGE2 FAILED (see above)" | tee -a "$LOG"

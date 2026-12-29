@@ -63,3 +63,13 @@ es_fw_wanted() { # SDIO_IDS
 	*) return 1 ;;
 	esac
 }
+
+# eMMC identity for reports: "<field>: <value>" per sysfs field, "unknown" where missing
+# (read-only). fwrev is the CID field (0 on most eMMC 4.x and newer); firmware_version is the
+# firmware the eMMC reports, rev its EXT_CSD revision. EMMC_DEV: other sysfs directory (tests).
+emmc_id() {
+	for f in name manfid oemid prv fwrev firmware_version rev date; do
+		v=$(cat "${EMMC_DEV:-/sys/block/mmcblk0/device}/$f" 2>/dev/null) || v=""
+		echo "$f: ${v:-unknown}"
+	done
+}

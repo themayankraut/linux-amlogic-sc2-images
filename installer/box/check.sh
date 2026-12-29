@@ -61,6 +61,8 @@ else
 	say FAIL "partition table: cannot read it from /sys/block/mmcblk0"
 fi
 [ -e /dev/block/mmcblk0 ] && say INFO "eMMC: $(blockdev --getsize64 /dev/block/mmcblk0) bytes"
+# eMMC model and firmware for reports (read-only; 'unknown' where Android does not show a field)
+emmc_id | while IFS= read -r l; do say INFO "eMMC $l"; done
 
 # 7. boot settings (env): CRC of both copies, unlock state
 if [ ! -x "$ENVTOOL" ]; then

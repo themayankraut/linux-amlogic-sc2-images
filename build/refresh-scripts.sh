@@ -18,7 +18,7 @@ EOF
 	install -m 755 "$T/jmsc200a-env" "$D/usr/local/sbin/jmsc200a-env"
 	mkdir -p "$D/etc/tmpfiles.d"
 	install -m 644 "$REPO/rootfs/jmsc200a-cpufreq.conf" "$D/etc/tmpfiles.d/jmsc200a-cpufreq.conf"
-	for s in rollback kernel boot restore-stock; do
+	for s in rollback kernel boot restore-stock emmc-id; do
 		install -m 755 "$REPO/rootfs/jmsc200a-$s.sh" "$D/usr/local/sbin/jmsc200a-$s"
 	done
 done
