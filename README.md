@@ -31,8 +31,8 @@ Project author: **Mayank Raut**. Kernel patches:
 [themayankraut/linux-amlogic-sc2-patches](https://github.com/themayankraut/linux-amlogic-sc2-patches).
 
 **[0.1.0-beta3.1 pre-release](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/tag/v0.1.0-beta3.1)**
-is beta3 with the eMMC tuned for each box (it fixes the hang at the first start on boxes with a
-Samsung BJTD4R eMMC), Wi-Fi and Bluetooth for boxes with the RTL8822CS chip, extra kernel
+is beta3 with the eMMC tuned for each box (made for the hang at the first start on boxes with a
+Samsung BJTD4R eMMC; not yet confirmed on such a box), Wi-Fi and Bluetooth for boxes with the RTL8822CS chip, extra kernel
 parameters, and an update for boxes installed with beta3. Beta3 added hardware video decoding,
 HDMI audio, 4K/HDR output, FreeSync, a seamless boot logo, a faster CPU and storage, the front LED
 and pinhole, and both USB ports as hosts. It is a beta for testers: some features could not be
