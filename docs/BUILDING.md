@@ -16,9 +16,9 @@ missing (on WSL2 the registration is lost when the WSL VM stops).
 Build the kernel from [linux-amlogic-sc2](https://github.com/themayankraut/linux-amlogic-sc2)
 (branch `sc2-v7.3.9`) with the
 [JMSC200A configuration fragment](https://github.com/themayankraut/linux-amlogic-sc2-patches/blob/main/config/jmsc200a.fragment)
-and, for beta3, the
+and, for beta3 and beta3.1, the
 [beta3 fragment](https://github.com/themayankraut/linux-amlogic-sc2-patches/blob/main/config/beta3.fragment)
-(see the patches repository README for the exact steps).
+(see the patches repository README for the exact steps). Beta3.1: tag `sc2-v7.3.9-v6.1`.
 For Docker bridge networking, check the final `.config` after `olddefconfig`:
 
 ```sh
@@ -78,10 +78,22 @@ fire.dtb`. Use the installer's `boot-ml.img`, with its provisioning initramfs. T
 kernel release must be `7.3.9-jmsc200a-b3`, with the integrated `aml-vdec-drv`,
 `gpio_keys_polled` and `dm-mod` modules. The bundle excludes vendor firmware.
 
+**0.1.0-beta3.1** (published, for beta3 installations): `build-update.sh 0.1.0-beta3.1` builds
+a different bundle: `boot-ml.img`, `fire.dtb`, the modules tar, `check.sh`, `modcmp.py`, `update.sh`
+(= `rootfs/jmsc200a-update-beta3.sh`) and `box/` with the arm64 env tool from `TOOLS_DIR` and this
+release's box scripts (no `UPDATE_DEBS`). `build-release.sh` makes it for both variants; the
+archive is reproducible (sorted names, owner 0/0, file times from `SOURCE_DATE_EPOCH` or the
+modules tar, `gzip -n`), so both builds give the same file. `build/test-update-beta3.sh` tests
+it offline.
+
 Each release must have its own kernel release string (`make kernelrelease`). An installed box
 keeps the previous kernel's modules for the fallback and recovery path, so the new modules are
 installed beside them under their own name. `update.sh` refuses a bundle whose release string
 is already running. Use a new `LOCALVERSION` suffix when a release reuses the same stable kernel.
+The one exception is beta3.1: its kernel keeps beta3's release `7.3.9-jmsc200a-b3` because its
+modules are the same code (the four kernel commits change only built-in eMMC code); its update
+keeps the installed modules and refuses unless `modcmp.py` finds them identical apart from the
+build ID.
 The ZIP includes the offline guides. Never package an extracted test folder or device backups.
 
 `REUSE_ROOTFS=1` refreshes project scripts, tools, systemd units and login banners in

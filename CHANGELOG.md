@@ -1,27 +1,67 @@
 # Changelog
 
-## 0.1.0-beta3.1 (in preparation)
+## 0.1.0-beta3.1 (pre-release, 2026-12-29)
 
-A small update of beta3. The marks are the same as for beta3 (below); *tested by a user* means a
-tester saw it on their own box, not on the author's.
+A small update of beta3. Linux `7.3.9-jmsc200a-b3` (same release name as beta3), branch
+`sc2-v7.3.9` of linux-amlogic-sc2, commit `c66b5d0eccc46e9e321151681b1129d48cda3894`, tag
+`sc2-v7.3.9-v6.1`: 4 kernel commits on beta3's `f071cbe4f1da` (eMMC only; 3 files changed,
+745 lines added, 41 removed).
 
-- **Update from beta3 without reinstalling:** `jmsc200a-linux-update-0.1.0-beta3.1.tar.gz` (one
-  bundle for server and Desktop) updates a beta3 installation: `firmware-realtek` from Debian
-  (needs Internet), this release's tools for the rescue system and then the main system (previous
-  versions kept), and the kernel and device tree as a trial. The boot settings are not changed;
-  `sudo ./update.sh --check` shows the plan without changing anything. The kernel keeps its
-  release name, so the update first checks that its modules are the same code as the installed
-  ones. See [docs/UPDATES.md](docs/UPDATES.md#beta3-to-beta31). Checked offline (a simulated
-  beta3 installation with the real env tool, module check and bundle; refusals, failures and
-  restoring the rescue system's tools); on the box: *Pending*.
-- **Boxes with an RTL8822CS Wi-Fi/Bluetooth chip** (SDIO `024c:c822`, some units instead of
-  the RTL8822ES): Wi-Fi and Bluetooth work. Both images include Debian's `firmware-realtek`
-  (about 20 MB installed), which has this chip's firmware; the installer's box check shows
-  PASS for it and no longer copies RTL8822ES firmware from Android on these boxes. See
-  [docs/FIRMWARE.md](docs/FIRMWARE.md). *Tested by a user* on beta2 with `firmware-realtek`
-  installed by hand: Wi-Fi connected, Bluetooth scan worked. On a box installed with beta3: the
-  beta3.1 update installs it (or `sudo apt install firmware-realtek`, then restart).
-- [[MARK-HS400]]
+| Download | Size |
+|---|---|
+| `jmsc200a-linux-0.1.0-beta3.1.zip` (server) | 296 MiB |
+| `jmsc200a-linux-desktop-0.1.0-beta3.1.zip` (Desktop) | 875 MiB |
+| `jmsc200a-linux-update-0.1.0-beta3.1.tar.gz` (update for beta3 installations, server and Desktop) | 28 MiB |
+
+The SHA-256 of each download is in the `.sha256` file next to it and in the release notes.
+
+**Which one?**
+
+- **Installed with beta3** (server or Desktop): update with
+  `jmsc200a-linux-update-0.1.0-beta3.1.tar.gz`, see
+  [docs/UPDATES.md](docs/UPDATES.md#beta3-to-beta31). Your files and settings stay. The box
+  needs Internet during the update.
+- **Installed with beta2, or new:** install with one of the ZIPs, as for beta3 (beta2 to
+  beta3.1 is a fresh installation, see [docs/UPDATES.md](docs/UPDATES.md#beta2-to-beta3)).
+- **Your beta3 installation hung at the first start** (Samsung BJTD4R eMMC): install
+  beta3.1 with the installer.
+
+The marks are the same as for beta3 (below); *tested by a user* means a tester saw it on their
+own box, not on the author's. **Not yet tested:** a fresh installation of beta3.1 on a box
+(*pending*). The images passed the build's checks; the installer changed only in the
+RTL8822CS and eMMC lines below.
+
+- **eMMC: HS400 is tuned for each box, with HS200 as the safe fallback.** Beta3 ran HS400
+  with fixed timing values that came from one box; some boxes with a Samsung BJTD4R 32 GB eMMC
+  hung at their first start. The kernel now tunes HS400 for the eMMC it finds at every start,
+  like Amlogic's own driver: it sweeps the command delay and the data strobe and takes the
+  middle of the passing range, then checks the result strictly against data it read before in
+  HS200 (reads only; nothing is written). If the tuning or the check fails, or the eMMC reports
+  an error in HS400 later, the eMMC is brought up again in HS200 for that boot. A request the
+  eMMC controller never finishes now ends with a time-out (the hardware time-out plus one
+  second) instead of blocking the system forever. The kernel log shows what happened:
+  `HS400 tuned: command delay ... strobe shift ...` or `HS400 tuning failed, using HS200`
+  (`sudo dmesg | grep HS400`). To keep the eMMC in HS200 anyway:
+  `sudo jmsc200a-kernel args add meson_gx_mmc.no_hs400=1` (see kernel parameters below).
+  *Tested on the box* on two boxes with different eMMCs: A31M8C (command delay 42 in the
+  passing range 23-60, strobe 21 in 6-35) and D04D00 (command delay 46 in 29-62, strobe 17 in
+  2-32, which is beta3's fixed value). On both, data read in HS400 was identical to HS200, reads
+  ran at about 185-194 MB/s, written data verified (4 GiB on one box), filesystem scrub and a
+  read soak without errors. A test kernel that moves the tuned strobe out of its range made both
+  boxes fall back to HS200 by themselves, without hanging and with intact data. The BJTD4R
+  eMMC itself: *needs testers* (no such box here; not yet confirmed by a user).
+- **Update from beta3 without reinstalling:** `jmsc200a-linux-update-0.1.0-beta3.1.tar.gz`
+  (one bundle for server and Desktop) updates a beta3 installation: `firmware-realtek` from
+  Debian (needs Internet), this release's tools for the rescue system and then the main system
+  (previous versions kept), and the kernel and device tree as a trial. The boot settings are
+  not changed; `sudo ./update.sh --check` shows the plan without changing anything. The kernel
+  keeps its release name, so the update first checks that its modules are the same code as the
+  installed ones (they are for boxes installed from the published beta3 ZIPs). See
+  [docs/UPDATES.md](docs/UPDATES.md#beta3-to-beta31). *Tested on the box*: a Desktop box
+  installed with beta3 (check, update, restart, a second run with nothing to do). A box whose
+  rescue system still had one kernel module from a pre-release build was refused before any
+  change, as intended. Also checked offline (a simulated beta3 installation: refusals, failures,
+  restoring the rescue system's tools).
 - **Extra kernel parameters for the main system:** `sudo jmsc200a-kernel args add PARAM` (also
   `show`, `set`, `remove`, `clear`), for example `meson_gx_mmc.no_hs400=1`. The rescue system
   never uses them, and new parameters are on trial like a kernel update: if Linux does not start
@@ -32,13 +72,33 @@ tester saw it on their own box, not on the author's.
   failed parameters), then `sudo jmsc200a-kernel args enable` once (updates one boot setting,
   checked); a fresh installation has both. Parameters are changed only when the rescue system
   can undo them. The installer's diagnostics show the parameters. See
-  [docs/RECOVERY.md](docs/RECOVERY.md#kernel-parameters). Checked offline (boot chain in a sandbox
-  U-Boot with the same shell, tests with the real tool); on the box: *Pending*.
+  [docs/RECOVERY.md](docs/RECOVERY.md#kernel-parameters). *Tested on the box* (on the updated
+  box): `args enable`, then `meson_gx_mmc.no_hs400=1` ran the eMMC in HS200; a parameter that
+  stops every start was undone by the rescue system by itself, which restored the previous
+  parameters; `args clear` brought HS400 back. The boot chain was also checked offline in a
+  sandbox U-Boot with the same shell.
+- **Boxes with an RTL8822CS Wi-Fi/Bluetooth chip** (SDIO `024c:c822`, some units instead of
+  the RTL8822ES): Wi-Fi and Bluetooth work. Both images include Debian's `firmware-realtek`
+  (about 20 MB installed), which has this chip's firmware; the installer's box check shows
+  PASS for it and no longer copies RTL8822ES firmware from Android on these boxes. See
+  [docs/FIRMWARE.md](docs/FIRMWARE.md). *Tested by a user* on beta2 with `firmware-realtek`
+  installed by hand: Wi-Fi connected, Bluetooth scan worked. With the beta3.1 images: *needs
+  testers*. On a box with the RTL8822ES, `firmware-realtek` changes nothing (its Bluetooth
+  still loads the firmware from the box): *tested on the box*. On a box installed with beta3
+  the beta3.1 update installs it.
 - **eMMC model and firmware in every report:** the installer's box check (options 1 and 2), its
   diagnostics (option 4) and the rescue system's logs print the eMMC's name, manufacturer and
   OEM ID, revisions, firmware version and date (for example `name: BJTD4R`,
-  `manfid: 0x000015`, Samsung). On an installed system: `jmsc200a-emmc-id`. Read-only.
-  Checked offline (simulated sysfs); on the box: *Pending*.
+  `manfid: 0x000015`). On an installed system: `jmsc200a-emmc-id`. Read-only.
+  `jmsc200a-emmc-id` *tested on the box* (after the update); the installer's lines are checked
+  offline (simulated sysfs) and *pending* on a box.
+
+Everything else is as in beta3, including its limits: VP9 and AV1 are decoded in software (see
+[Video playback](#video-playback)), and the [known limitations](#known-limitations), for
+example the logo-only first start of the installation.
+
+Claude Opus (Anthropic) assisted with the kernel changes, the tests and the
+release preparation.
 
 ## 0.1.0-beta3 (pre-release, 2026-12-26)
 

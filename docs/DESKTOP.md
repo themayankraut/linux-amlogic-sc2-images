@@ -1,7 +1,10 @@
 # Desktop image
 
-> **Beta3:** the Desktop image (`jmsc200a-linux-desktop-0.1.0-beta3.zip`) is the second download
-> of the beta3 release, next to the server image. Installing it and the desktop starting and
+> **Beta3.1:** the Desktop image (`jmsc200a-linux-desktop-0.1.0-beta3.1.zip`) is the second
+> download of the release, next to the server image. The desktop is unchanged since beta3; the
+> test results below are from the beta3 Desktop image. A box installed with the beta3 Desktop
+> image is updated with the same update bundle as a server box (see
+> [UPDATES.md](UPDATES.md#beta3-to-beta31)). With beta3: installing it and the desktop starting and
 > logging in by itself are *tested on the box* (on a second, stock box). Video in mpv and
 > Firefox, and Kodi: mpv and Kodi *tested on the box* (H.264 and HEVC in hardware, 4K60 HEVC
 > included, on the author's screen; re-checked without a screen for this build). Firefox played H.264

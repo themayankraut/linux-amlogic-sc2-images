@@ -42,7 +42,10 @@ untouched. See [Kernel updates](#kernel-updates) for the command.
 ### Beta3 to beta3.1
 
 A beta3 installation (server or Desktop) is updated in place with
-`jmsc200a-linux-update-0.1.0-beta3.1.tar.gz`; the same bundle is published with both ZIPs.
+`jmsc200a-linux-update-0.1.0-beta3.1.tar.gz` and its checksum file
+`jmsc200a-linux-update-0.1.0-beta3.1.tar.gz.sha256`, both on the
+[v0.1.0-beta3.1 release page](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/tag/v0.1.0-beta3.1).
+One bundle serves server and Desktop installations.
 Your files, settings and installed packages stay. A beta2 installation cannot use it: install
 beta3.1 with the installer ([Beta2 to beta3](#beta2-to-beta3) describes the way).
 

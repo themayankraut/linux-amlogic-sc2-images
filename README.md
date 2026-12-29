@@ -30,39 +30,48 @@ Debian-based system.
 Project author: **Mayank Raut**. Kernel patches:
 [themayankraut/linux-amlogic-sc2-patches](https://github.com/themayankraut/linux-amlogic-sc2-patches).
 
-**[0.1.0-beta3 pre-release](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/tag/v0.1.0-beta3)**
-adds hardware video decoding, HDMI audio, 4K/HDR output, FreeSync, a seamless boot logo, a faster
-CPU and storage, the front LED and pinhole, and both USB ports as hosts. It is a beta for testers: some features could
-not be tested here. The [changelog](CHANGELOG.md) says what was tested on the box and what still
-needs testers. Beta3 comes as two downloads: a server image and a Desktop image.
+**[0.1.0-beta3.1 pre-release](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/tag/v0.1.0-beta3.1)**
+is beta3 with the eMMC tuned for each box (it fixes the hang at the first start on boxes with a
+Samsung BJTD4R eMMC), Wi-Fi and Bluetooth for boxes with the RTL8822CS chip, extra kernel
+parameters, and an update for boxes installed with beta3. Beta3 added hardware video decoding,
+HDMI audio, 4K/HDR output, FreeSync, a seamless boot logo, a faster CPU and storage, the front LED
+and pinhole, and both USB ports as hosts. It is a beta for testers: some features could not be
+tested here. The [changelog](CHANGELOG.md) says what was tested on the box and what still needs
+testers. It comes as two downloads, a server image and a Desktop image, plus the update for beta3
+installations.
 
 ## Where do I get Debian?
 
 **Debian 13 (trixie) ARM64 is included in the installer ZIP.** Download both files:
 
-- [Installer ZIP (server)](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3/jmsc200a-linux-0.1.0-beta3.zip)
-- [SHA-256 checksum](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3/jmsc200a-linux-0.1.0-beta3.zip.sha256)
+- [Installer ZIP (server)](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3.1/jmsc200a-linux-0.1.0-beta3.1.zip)
+- [SHA-256 checksum](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3.1/jmsc200a-linux-0.1.0-beta3.1.zip.sha256)
 
 Or the **Desktop image**, the second download of the same release (a light desktop for the TV,
 Firefox, Kodi, mpv; same kernel, installer and rescue system), with its own checksum:
 
-- [Installer ZIP (Desktop)](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3/jmsc200a-linux-desktop-0.1.0-beta3.zip)
-- [SHA-256 checksum](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3/jmsc200a-linux-desktop-0.1.0-beta3.zip.sha256)
+- [Installer ZIP (Desktop)](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3.1/jmsc200a-linux-desktop-0.1.0-beta3.1.zip)
+- [SHA-256 checksum](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3.1/jmsc200a-linux-desktop-0.1.0-beta3.1.zip.sha256)
 
 See [docs/DESKTOP.md](docs/DESKTOP.md).
 
-**Already running beta2?** Beta2 to beta3 is a **fresh installation**: the beta2 update tool cannot
-replace the device tree that the bootloader loads, and beta3 needs a new one. Copy your files off
-the box, return it to stock Android with your old backup, get root access in Android again
-(getting it is up to you), then install beta3. See
+**Already running beta3?** Update it in place with
+[`jmsc200a-linux-update-0.1.0-beta3.1.tar.gz`](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3.1/jmsc200a-linux-update-0.1.0-beta3.1.tar.gz)
+and its [checksum](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3.1/jmsc200a-linux-update-0.1.0-beta3.1.tar.gz.sha256)
+(server and Desktop; the box needs Internet). See
+[Beta3 to beta3.1](docs/UPDATES.md#beta3-to-beta31).
+
+**Already running beta2?** Beta2 to beta3.1 is a **fresh installation**: the beta2 update tool
+cannot replace the device tree that the bootloader loads, and beta3 needs a new one. Copy your files
+off the box, return it to stock Android with your old backup, get root access in Android again
+(getting it is up to you), then install beta3.1. See
 [Beta2 to beta3](docs/UPDATES.md#beta2-to-beta3). From beta3 on, updates can replace the device
-tree too, so later releases should not need this.
+tree too.
 
 GitHub's **Code → Download ZIP** and **Source code** archives contain build sources only.
-The [beta3 source tag](https://github.com/themayankraut/linux-amlogic-sc2-images/tree/v0.1.0-beta3-desktop)
-`v0.1.0-beta3-desktop` matches the installer source and guides bundled in both ZIPs, server and
-Desktop. (`v0.1.0-beta3` marks the sources of the first server ZIP, which was replaced by a
-rebuild from `v0.1.0-beta3-desktop`.)
+The [beta3.1 source tag](https://github.com/themayankraut/linux-amlogic-sc2-images/tree/v0.1.0-beta3.1)
+`v0.1.0-beta3.1` matches the installer source, the update bundle and the guides bundled in both
+ZIPs, server and Desktop.
 
 The installer takes the Debian system from `images/rescue.img` and unpacks it onto
 internal storage. The ZIP also contains the kernel, modules, device tree and rescue system.
@@ -108,7 +117,7 @@ See [docs/INSTALL.md](docs/INSTALL.md) for the full guide.
 
 ## What works
 
-State in beta3. "Tested" means tested on the author's box. "Simulated" means the box was checked
+State in beta3.1. "Tested" means tested on the author's box. "Simulated" means the box was checked
 with a made-up TV or receiver description, not a real one. "Pending" means not yet tested on the
 box: treat it as unknown.
 
@@ -116,7 +125,7 @@ box: treat it as unknown.
 |---|---|---|
 | Boot | yes | Native from eMMC. Automatic fallback: second kernel, rescue system, then Android |
 | CPU | yes | 4x Cortex-A55, 13 steps from 100 MHz to 2.0 GHz incl. 1.2/1.4 GHz, cluster bus scaling with the CPU, speed-bin voltages (tested). Optional 2.1 GHz boost, off by default: [docs/INSTALL.md](docs/INSTALL.md#optional-21-ghz-cpu-boost) (tested) |
-| eMMC | yes | HS400, about 150-188 MB/s read depending on the test (tested) |
+| eMMC | yes | HS400 tuned for each box at every start, HS200 if the tuning or its check fails; about 150-194 MB/s read depending on the test (tested on two eMMC models; Samsung BJTD4R needs testers) |
 | Ethernet | yes | 100 Mbit/s (tested) |
 | Wi-Fi | yes* | RTL8822ES, 5 GHz 2x2, measured ~360 Mbit/s send / ~290 Mbit/s receive (tested). Boxes with an RTL8822CS: Wi-Fi works (tested by a user) |
 | Bluetooth | yes* | RTL8822ES over UART (tested); RTL8822CS (tested by a user). LDAC/aptX/aptX HD/LC3 audio codecs on the Desktop image: needs testers |

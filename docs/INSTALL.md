@@ -55,9 +55,9 @@ has been changed on the box at that point.
 ## Step 1: download
 
 From [Releases](https://github.com/themayankraut/linux-amlogic-sc2-images/releases), download
-the installer ZIP and its `.zip.sha256` file into the same folder. Beta3 has two ZIPs:
-`jmsc200a-linux-0.1.0-beta3.zip` (server image) and
-`jmsc200a-linux-desktop-0.1.0-beta3.zip` (Desktop image, see [DESKTOP.md](DESKTOP.md)). The installer and the steps are the same for both. Skip GitHub's
+the installer ZIP and its `.zip.sha256` file into the same folder. Beta3.1 has two ZIPs:
+`jmsc200a-linux-0.1.0-beta3.1.zip` (server image) and
+`jmsc200a-linux-desktop-0.1.0-beta3.1.zip` (Desktop image, see [DESKTOP.md](DESKTOP.md)). The installer and the steps are the same for both. Skip GitHub's
 **Source code** archives: they do not include Debian.
 
 **Debian 13 ARM64 is already inside `images/rescue.img` in the ZIP.** Rescue prepares the
@@ -71,7 +71,7 @@ name below):
 **Windows PowerShell**
 
 ```powershell
-$zip = 'jmsc200a-linux-0.1.0-beta3.zip'
+$zip = 'jmsc200a-linux-0.1.0-beta3.1.zip'
 $expected = ((Get-Content "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'ZIP checksum mismatch' }
 ```
@@ -79,7 +79,7 @@ if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected) { throw 'ZIP check
 **Linux**
 
 ```sh
-sha256sum -c jmsc200a-linux-0.1.0-beta3.zip.sha256
+sha256sum -c jmsc200a-linux-0.1.0-beta3.1.zip.sha256
 ```
 
 Stop if verification fails. Unpack the **whole** ZIP into a short path, e.g. `C:\jmsc200a`
