@@ -123,7 +123,7 @@ reusing one from a different slot or build.
 | Checking the downloaded files | every file against `SHA256SUMS` | no |
 | adb | if `adb` is missing (Windows), offers to download Google's platform tools | no |
 | Connecting / root access | finds the box, checks it's a JMSC200A and that root works | no |
-| Checking the box | model, unlock state, active slot, Linux target, partition sizes, boot settings, free space; one PASS/WARN/FAIL line each | no |
+| Checking the box | model, unlock state, active slot, Linux target, partition sizes, boot settings, Wi-Fi chip (RTL8822ES or RTL8822CS: PASS; another chip: WARN, no Wi-Fi), free space; one PASS/WARN/FAIL line each | no |
 | Backup | copies every partition except Android's user data (about 4 GB, 5-15 minutes) to `backups\backup-<serial>-<date>`, then checks every file on the PC. Nothing is written to the box before this backup is complete | no |
 | Your Linux account | user name, password, optional SSH key from this PC | no |
 | Confirmation | shows the warning again; you type `I ACCEPT THE RISK` | - |

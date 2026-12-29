@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.0-beta3.1 (in preparation)
+
+A small update of beta3. The marks are the same as for beta3 (below); *tested by a user* means a
+tester saw it on their own box, not on the author's.
+
+- **Boxes with an RTL8822CS Wi-Fi/Bluetooth chip** (SDIO `024c:c822`, some units instead of
+  the RTL8822ES): Wi-Fi and Bluetooth work. Both images include Debian's `firmware-realtek`
+  (about 20 MB installed), which has this chip's firmware; the installer's box check shows
+  PASS for it and no longer copies RTL8822ES firmware from Android on these boxes. See
+  [docs/FIRMWARE.md](docs/FIRMWARE.md). *Tested by a user* on beta2 with `firmware-realtek`
+  installed by hand: Wi-Fi connected, Bluetooth scan worked. On a box installed with beta3:
+  `sudo apt install firmware-realtek`, then restart.
+- [[MARK-HS400]]
+
 ## 0.1.0-beta3 (pre-release, 2026-12-26)
 
 Linux `7.3.9-jmsc200a-b3`, branch `sc2-v7.3.9` of linux-amlogic-sc2, commit

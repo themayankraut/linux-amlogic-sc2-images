@@ -118,8 +118,8 @@ box: treat it as unknown.
 | CPU | yes | 4x Cortex-A55, 13 steps from 100 MHz to 2.0 GHz incl. 1.2/1.4 GHz, cluster bus scaling with the CPU, speed-bin voltages (tested). Optional 2.1 GHz boost, off by default: [docs/INSTALL.md](docs/INSTALL.md#optional-21-ghz-cpu-boost) (tested) |
 | eMMC | yes | HS400, about 150-188 MB/s read depending on the test (tested) |
 | Ethernet | yes | 100 Mbit/s (tested) |
-| Wi-Fi | yes* | RTL8822ES, 5 GHz 2x2, measured ~360 Mbit/s send / ~290 Mbit/s receive (tested) |
-| Bluetooth | yes* | RTL8822ES over UART (tested). LDAC/aptX/aptX HD/LC3 audio codecs on the Desktop image: needs testers |
+| Wi-Fi | yes* | RTL8822ES, 5 GHz 2x2, measured ~360 Mbit/s send / ~290 Mbit/s receive (tested). Boxes with an RTL8822CS: Wi-Fi works (tested by a user) |
+| Bluetooth | yes* | RTL8822ES over UART (tested); RTL8822CS (tested by a user). LDAC/aptX/aptX HD/LC3 audio codecs on the Desktop image: needs testers |
 | USB | yes | Blue port: USB 3, host only (USB 2 stick tested; USB 3 speed needs testers). Black (OTG) port: host by default (tested, USB 2), or a USB network link to a PC with `jmsc200a-usb-mode` (tested). See [docs/USB.md](docs/USB.md) |
 | HDMI | yes | Up to 1080p144 on monitors (tested); a monitor that shows another input at start-up is picked up when you switch to the box (tested); 4K and 4096x2160 up to 60 Hz, YUV 4:2:0 (simulated; needs testers with a 4K TV) |
 | HDR | yes | HDR10, HLG, 10-bit colour (simulated; needs testers with an HDR TV) |
@@ -135,9 +135,9 @@ box: treat it as unknown.
 | Suspend / resume, deep idle | no | planned for beta4 |
 | Hardware video encoding, deinterlacer | no | planned for beta4 |
 
-\* Wi-Fi/Bluetooth need Realtek firmware that isn't in linux-firmware yet and isn't included here.
+\* The RTL8822ES's Wi-Fi/Bluetooth firmware isn't in linux-firmware yet and isn't included here.
 The installer copies it from **your own box's Android** during installation; it never leaves your
-unit. The video decoder's firmware is also copied from your box. See [docs/FIRMWARE.md](docs/FIRMWARE.md).
+unit. Boxes with an RTL8822CS use Debian's `firmware-realtek`, which is in the images. The video decoder's firmware is also copied from your box. See [docs/FIRMWARE.md](docs/FIRMWARE.md).
 
 **Good for:** home server, NAS, Docker, Pi-hole/AdGuard Home, Home Assistant, SSH box, light
 desktop, local media playback (testers wanted).
