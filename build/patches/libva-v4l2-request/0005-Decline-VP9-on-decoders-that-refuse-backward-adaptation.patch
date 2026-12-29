@@ -1,0 +1,99 @@
+From cd3a1a279cc4363bd3fbd88f07c273d61a73e8e0 Mon Sep 17 00:00:00 2001
+From: Mayank Raut <msingh2127@gmail.com>
+Date: Sun, 27 Dec 2026 18:00:00 +0000
+Subject: [PATCH] Decline VP9 on decoders that refuse backward adaptation
+
+The Amlogic SC2 decoder (aml-vdec-drv) turns down every VP9 frame that
+needs backward probability adaptation - refresh_frame_context set,
+frame_parallel_decoding_mode and error_resilient_mode clear - which is
+libvpx's default and what YouTube serves. The job fails before the core
+starts, but this driver has no per-frame error path: the client gets
+the untouched surface back. Firefox playing YouTube VP9 showed stutter
+and then only green pictures; it never fell back, since no error
+reached it.
+
+A client cannot tell before the first frame whether a stream is
+frame-parallel, so leave VP9 Profile 0 out of the profiles on such
+decoders; clients decode VP9 in software.
+
+Written with the help of Claude Opus (Anthropic).
+---
+ src/driver.c       | 33 +++++++++++++++++++++++++++++++++
+ src/v4l2_request.h |  3 +++
+ 2 files changed, 36 insertions(+)
+
+diff --git a/src/driver.c b/src/driver.c
+index 42b3d22..2cd28f8 100644
+--- a/src/driver.c
++++ b/src/driver.c
+@@ -353,6 +353,18 @@ static bool video_device_is_request_decoder(const char *path,
+ 	 */
+ 	decoder->av1_needs_frame_header = decoder->output_8bit_only;
+ 
++	/*
++	 * It also turns down every VP9 frame that needs backward probability
++	 * adaptation (refresh_frame_context set, frame_parallel_decoding_mode
++	 * and error_resilient_mode clear), which is libvpx's default and what
++	 * YouTube serves. The job fails before the core starts, but VA-API has
++	 * no way to report it per frame: clients show the untouched surface
++	 * (green) and never fall back. Only streams encoded frame-parallel or
++	 * error-resilient decode, and a client cannot tell which kind it has
++	 * before the first frame.
++	 */
++	decoder->vp9_no_backward_adaptation = decoder->output_8bit_only;
++
+ 	if (capabilities & V4L2_CAP_VIDEO_M2M_MPLANE)
+ 		output_type = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
+ 	else if (capabilities & V4L2_CAP_VIDEO_M2M)
+@@ -627,6 +639,23 @@ static bool driver_supports_hevc_10bit(struct v4l2r_driver *drv)
+ 	return false;
+ }
+ 
++/* Whether some VP9 decoder can decode any VP9 stream (backward adaptation). */
++static bool driver_takes_any_vp9(struct v4l2r_driver *drv)
++{
++	for (unsigned int i = 0; i < drv->nb_decoders; i++) {
++		const struct v4l2r_decoder *decoder = &drv->decoders[i];
++
++		if (decoder->vp9_no_backward_adaptation)
++			continue;
++		for (unsigned int j = 0; j < decoder->nb_pixelformats; j++) {
++			if (decoder->pixelformats[j] == V4L2_PIX_FMT_VP9_FRAME)
++				return true;
++		}
++	}
++
++	return false;
++}
++
+ /* Whether some AV1 decoder can work from the tile data VA-API delivers. */
+ static bool driver_takes_av1_tile_data(struct v4l2r_driver *drv)
+ {
+@@ -693,6 +722,10 @@ static bool driver_supports_profile(struct v4l2r_driver *drv, VAProfile profile)
+ 	    !driver_takes_av1_tile_data(drv))
+ 		return false;
+ 
++	if (codec->pixelformat == V4L2_PIX_FMT_VP9_FRAME &&
++	    !driver_takes_any_vp9(drv))
++		return false;
++
+ 	return true;
+ }
+ 
+diff --git a/src/v4l2_request.h b/src/v4l2_request.h
+index 158502d..71cd2d8 100644
+--- a/src/v4l2_request.h
++++ b/src/v4l2_request.h
+@@ -105,6 +105,9 @@ struct v4l2r_decoder {
+ 	 * buffer itself (Amlogic SC2 aml-vdec-drv), which VA-API never carries:
+ 	 * its slice data is the tile data alone. */
+ 	bool av1_needs_frame_header;
++	/* Whether this decoder refuses VP9 frames that need backward probability
++	 * adaptation (Amlogic SC2 aml-vdec-drv): libvpx's default encoding. */
++	bool vp9_no_backward_adaptation;
+ };
+ 
+ /*
+-- 
+2.43.0
+
