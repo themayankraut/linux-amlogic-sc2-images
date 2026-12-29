@@ -14,6 +14,7 @@
       "media.hardware-video-decoding.enabled": { "Value": true, "Status": "default" },
       "media.hardware-video-decoding.force-enabled": { "Value": true, "Status": "default" },
       "media.av1.enabled": { "Value": false, "Status": "default" },
+      "media.mediasource.vp9.enabled": { "Value": false, "Status": "default" },
       "widget.dmabuf.force-enabled": { "Value": true, "Status": "default" },
       "layout.css.devPixelsPerPx": { "Value": "1.25", "Status": "default" },
       "media.gmp-widevinecdm.version": { "Value": "system-installed", "Status": "default" },

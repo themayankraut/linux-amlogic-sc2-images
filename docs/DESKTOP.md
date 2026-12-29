@@ -110,17 +110,21 @@ Kodi uses the box's video decoder directly (V4L2) and shows the frames through t
 method). Kodi: started from the menu, played H.264 1080p, HEVC 4K60 and VP9 4K60 with hardware
 decoding and correct colours and a test tone over HDMI, and returned to the desktop by itself.
 *Tested on the box* (real monitor). Playback, including HEVC and VP9 at 4K60, looked smooth on the
-author's monitor. Kodi's other output method, "Direct To Plane", shows the video in shades of green
+author's monitor (VP9 with the earlier build; Kodi now decodes VP9 in software, see below). Kodi's other output method, "Direct To Plane", shows the video in shades of green
 on this hardware (display driver, planned for beta 4); the image does not use it.
 
-mpv and Firefox use it through VA-API (`libva-v4l2-request`): H.264, 8-bit HEVC and 8-bit VP9
-are decoded in hardware, bit-exact against software decoding (*tested on the box* with test
-clips; in mpv also on the author's screen). 10-bit HEVC and 10-bit VP9 are decoded in software in
-mpv and Firefox (the players switch by themselves), which may stutter, above all at 4K.
+mpv and Firefox use it through VA-API (`libva-v4l2-request`): H.264 and 8-bit HEVC are decoded in
+hardware, bit-exact against software decoding (*tested on the box* with test clips; in mpv also on
+the author's screen). 10-bit HEVC is decoded in software in mpv and Firefox (the players switch by
+themselves), which may stutter, above all at 4K.
 
-AV1 is decoded in software in every player on the Desktop image (mpv, Firefox, Kodi, GStreamer
-players); Firefox asks YouTube for VP9, which plays in hardware. AV1 hardware decoding returns once
-the decoder handles errors safely (beta 4). A damaged or unusual video file can make the hardware
+AV1 and VP9 are decoded in software in every player on the Desktop image (mpv, Firefox, Kodi,
+GStreamer players) in beta 3. VP9: the decoder driver does not yet do VP9's backward probability
+adaptation, which most VP9 videos need (libvpx's default, and YouTube's); such videos showed green
+pictures. On YouTube, Firefox gets H.264 instead, decoded in hardware up to 1080p (no 4K on YouTube
+in beta 3); H.264 and HEVC files, 4K HEVC included, still play in hardware, and 4K VP9 files may
+stutter. Hardware VP9 is planned for beta 4, and AV1 hardware decoding returns once the decoder
+handles errors safely (beta 4). A damaged or unusual video file can make the hardware
 video decoder time out; in rare cases this can make the system unstable until a restart. A fix that
 stops the decoder safely is planned for beta 4. Video in Firefox on a screen: *pending*.
 

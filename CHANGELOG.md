@@ -104,9 +104,10 @@ How to read the marks:
   uses the same V4L2 decoder and shows the frames through the GPU (see the
   Desktop image section); mpv and Firefox use VA-API (next items). Firefox
   itself on the box: *Pending* (Desktop image test).
-- **VA-API (mpv, Firefox):** H.264, 8-bit HEVC and 8-bit VP9 are decoded in
-  hardware through VA-API, bit-exact against software decoding. *Tested on
-  the box* (test clips). Before, the VA-API driver refused HEVC on this
+- **VA-API (mpv, Firefox):** H.264 and 8-bit HEVC are decoded in hardware
+  through VA-API, bit-exact against software decoding. *Tested on the box*
+  (test clips). VP9 is decoded in software in beta3 (see the Desktop image
+  section). Before, the VA-API driver refused HEVC on this
   decoder and mpv and Firefox fell back to software. In mpv on the author's
   screen, the 8-bit test videos played with hardware decoding. *Tested on
   the box.*
@@ -116,8 +117,8 @@ How to read the marks:
   all at 4K. *Tested on the box* (mpv switches to software; a 10-bit HEVC
   video stuttered on the author's screen).
 - **AV1 in software:** AV1 is decoded in software in every player on the
-  Desktop image (mpv, Firefox, Kodi, GStreamer players); Firefox asks
-  YouTube for VP9, which plays in hardware. AV1 hardware decoding returns
+  Desktop image (mpv, Firefox, Kodi, GStreamer players); on YouTube Firefox
+  gets H.264, which plays in hardware. AV1 hardware decoding returns
   once the decoder handles errors safely (beta4). *Pending* (Desktop image
   test).
 - **GStreamer fix:** Debian 13's GStreamer 1.26.2 copied every 1080p HEVC
@@ -234,10 +235,20 @@ How to read the marks:
   4K60 with hardware decoding and correct colours and a test tone over
   HDMI, and returned to the desktop by itself. *Tested on the box* (real
   monitor). Playback, including HEVC and VP9 at 4K60, looked smooth on the
-  author's monitor. Kodi shows the hardware-decoded frames through the GPU
-  (its EGL method, Kodi's default). The image used to select Kodi's
-  "Direct To Plane" method instead, which showed every video in shades of
-  green on this hardware (display driver, planned for beta4).
+  author's monitor (VP9 with the earlier build and a test clip that does not
+  need backward adaptation; Kodi now decodes VP9 in software, next item).
+  Kodi shows the hardware-decoded frames through the GPU (its EGL method,
+  Kodi's default). The image used to select Kodi's "Direct To Plane" method
+  instead, which showed every video in shades of green on this hardware
+  (display driver, planned for beta4).
+- **VP9 in software:** every player on the Desktop image (Firefox, mpv,
+  Kodi, GStreamer players) decodes VP9 in software in beta3. The video
+  decoder driver does not yet do VP9's backward probability adaptation,
+  which most VP9 videos need (libvpx's default, and YouTube's), and such
+  videos showed green pictures on YouTube. On YouTube, Firefox now gets
+  H.264, decoded in hardware up to 1080p (no 4K on YouTube in beta3). H.264
+  and HEVC files, 4K HEVC included, still play in hardware; 4K VP9 files
+  may stutter. Hardware VP9 is planned for beta4. *Pending* box check.
 - **Desktop programs start at full HDMI volume; the TV controls the level:**
   mpv, Firefox and the other programs that play through PipeWire started at
   40 % on the HDMI output, too quiet on a TV (found on the box). Now the
