@@ -226,7 +226,7 @@ S=$W/$NAME
 rm -rf "$S"; mkdir -p "$S/box" "$S/images"
 cp "$W/boot-ml.img" "$K/fire.dtb" "$IMG" "$S/images/"
 install -m 755 "$T/jmsc200a-env" "$T/jmsc200a-fw" "$S/box/"
-for f in check backup stage1 slot; do install -m 755 "$REPO/installer/box/$f.sh" "$S/box/$f.sh"; done
+for f in check backup stage1 slot rescue-retry-first-start; do install -m 755 "$REPO/installer/box/$f.sh" "$S/box/$f.sh"; done
 install -m 755 "$REPO/rootfs/jmsc200a-restore-stock.sh" "$S/box/restore-stock.sh"
 cp "$REPO/installer/install.ps1" "$REPO/installer/install.bat" "$REPO/installer/install.sh" "$S/"
 chmod 755 "$S/install.sh"
