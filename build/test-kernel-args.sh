@@ -96,8 +96,11 @@ done
 ok "upgrade-chain refuses an unknown chain and a locked env, nothing written"
 
 # 4. jmsc200a-kernel args (main system), jmsc200a-trial-repair (rescue system)
-mkdir -p bin cache/debian/var/lib/jmsc200a
+mkdir -p bin cache/debian/var/lib/jmsc200a cache/debian/usr/local/sbin
 D=$t/cache/debian/var/lib/jmsc200a
+# an updated rescue system on cache (jmsc200a-kernel checks it before changing parameters)
+cp "$repo/rootfs/jmsc200a-trial-repair.sh" cache/debian/usr/local/sbin/jmsc200a-trial-repair
+cp env cache/debian/usr/local/sbin/jmsc200a-env
 printf '#!/bin/sh\nexit 0\n' > bin/mountpoint
 printf '#!/bin/sh\nexit 0\n' > bin/sleep
 printf '#!/bin/sh\necho reboot >> "%s/reboot.log"\n' "$t" > bin/reboot

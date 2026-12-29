@@ -82,6 +82,16 @@ args_chain() { # the boot settings pass linux_args to the main system
 	"$ENVTOOL" get /dev/env mainline_boot 2>/dev/null | grep -qF '${linux_args}'
 }
 args_cur() { "$ENVTOOL" get /dev/env linux_args 2>/dev/null || true; }
+# main system, cache mounted: the rescue system on cache restores kernel parameters after a
+# failed start (its trial repair knows the marker, its env tool checks the values)
+rescue_ready() {
+	_r=$CACHE/debian/usr/local/sbin
+	grep -q 'args-trial' "$_r/jmsc200a-trial-repair" 2>/dev/null && "$_r/jmsc200a-env" args-check quiet >/dev/null 2>&1
+}
+rescue_not_ready() {
+	echo "the rescue system on this box cannot restore kernel parameters after a failed start yet;"
+	echo "update the box first (docs/UPDATES.md: update.sh updates the rescue system's tools)"
+}
 args_key() { printf '%s' "${1%%=*}" | tr 'A-Z-' 'a-z_'; } # the kernel treats - and _ alike
 args_drop() { # ARGS KEY: ARGS without the parameters named KEY
 	set -f; _o=
@@ -105,6 +115,9 @@ args_show() {
 		if args_in_cmdline "$cur"; then echo "this boot: in use"; else echo "this boot: not in use (changed since this boot, or this is the rescue system)"; fi
 	fi
 	if cache_mount; then
+		if [ "$MAIN" = 1 ]; then
+			if rescue_ready; then echo "rescue system: restores the previous parameters after a failed start"; else echo "rescue system: cannot restore kernel parameters yet (update the box, docs/UPDATES.md)"; fi
+		fi
 		if [ -f "$CDIR/args-trial" ]; then
 			echo "pending: not confirmed yet; if Linux does not start completely with them, the rescue system restores the previous ones: $(head -n 1 "$CDIR/args-trial" | sed 's/^$/(none)/')"
 		fi
@@ -132,6 +145,7 @@ args_change() { # NEW
 			echo "A trial kernel is pending; restart and let it be confirmed before changing kernel parameters."
 			cache_umount; exit 1
 		fi
+		rescue_ready || { rescue_not_ready; cache_umount; exit 1; }
 		# keep the last confirmed parameters for the rescue system (only the first change since then)
 		if [ ! -f "$CDIR/args-trial" ]; then
 			if ! { printf '%s\n' "$old" > "$CDIR/args-trial.new" && sync && mv "$CDIR/args-trial.new" "$CDIR/args-trial" && sync; }; then
@@ -165,6 +179,11 @@ args_change() { # NEW
 }
 args_enable() {
 	if args_chain; then echo "kernel parameters: already supported by this installation's boot settings"; exit 0; fi
+	if [ "$MAIN" = 1 ]; then
+		cache_mount || { echo "cannot access the cache partition"; exit 1; }
+		rescue_ready || { rescue_not_ready; cache_umount; exit 1; }
+		cache_umount
+	fi
 	"$ENVTOOL" check /dev/env | grep -q '^verdict: SAFE$' || {
 		"$ENVTOOL" check /dev/env
 		echo "the boot settings are not in a safe state; nothing changed"

@@ -27,6 +27,45 @@ install -m 755 "$SRC/rootfs/jmsc200a-update.sh" "$S/update.sh"
 sed 's/\r$//' "$SRC/rootfs/jmsc200a-check-update.sh" > "$S/check.sh"
 mkdir "$T/stage"
 (cd "$S" && bash check.sh "$T/stage")
+# 0.1.0-beta3.1 updates a beta3 installation (server or Desktop): kernel + device tree as a trial
+# (same release name; the installed modules stay, modcmp.py checks they are the same code),
+# firmware-realtek from Debian, and this release's tools for the rescue and the main system.
+if [ "$VER" = 0.1.0-beta3.1 ]; then
+	: "${TOOLS_DIR:?TOOLS_DIR with the arm64 jmsc200a-env}"
+	[ -f "$K/fire.dtb" ] || { echo "missing $K/fire.dtb"; exit 1; }
+	file -b "$TOOLS_DIR/jmsc200a-env" | grep -q 'ELF 64-bit LSB .*ARM aarch64.*statically linked' ||
+		{ echo "need the static arm64 jmsc200a-env in TOOLS_DIR"; exit 1; }
+	install -m 644 "$K/fire.dtb" "$S/fire.dtb"
+	sed 's/\r$//' "$SRC/rootfs/jmsc200a-update-beta3.sh" > "$S/update.sh"; chmod 755 "$S/update.sh"
+	sed 's/\r$//' "$SRC/tools/jmsc200a-modcmp.py" > "$S/modcmp.py"
+	mkdir "$S/box"
+	install -m 755 "$TOOLS_DIR/jmsc200a-env" "$S/box/jmsc200a-env"
+	for n in kernel trial-repair debug autoinstall emmc-id boot-ok; do
+		sed 's/\r$//' "$SRC/rootfs/jmsc200a-$n.sh" > "$S/box/jmsc200a-$n"; chmod 755 "$S/box/jmsc200a-$n"
+	done
+	cat > "$S/README.txt" <<EOF
+JMSC200A Linux $VER update for beta3 installations (server and Desktop)
+
+Kernel $REL with its device tree (tried first, the old one is restored automatically if
+it does not start completely), Debian's firmware-realtek (needs Internet) and this release's
+tools for the main and the rescue system. The boot settings are not changed. Read
+docs/UPDATES.md ("Beta3 to beta3.1") in the release first. Check the outer SHA256, then:
+
+  tar -xzf $NAME.tar.gz
+  cd $NAME
+  sudo ./update.sh --check
+  sudo ./update.sh
+  sudo reboot          (only if update.sh says so)
+
+Log: /var/log/jmsc200a-update.log. Before-update snapshot: sudo jmsc200a-rollback --list.
+EOF
+	( cd "$S" && sha256sum boot-ml.img fire.dtb "modules-$REL.tar.gz" RELEASE VERSION update.sh check.sh modcmp.py \
+		README.txt box/* > SHA256SUMS )
+	mkdir -p "$OUT"
+	tar -C "$T" --owner=0 --group=0 --numeric-owner -czf "$OUT/$NAME.tar.gz" "$NAME"
+	( cd "$OUT" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256" && cat "$NAME.tar.gz.sha256" )
+	exit 0
+fi
 # system files of this release, installed by update.sh (HDMI audio routing, Mesa pin, CPU frequency rate limit)
 mkdir "$S/files"
 for f in jmsc200a-audio.sh 91-jmsc200a-audio.rules jmsc200a-mesa-backports.pref jmsc200a-cpufreq.conf; do
