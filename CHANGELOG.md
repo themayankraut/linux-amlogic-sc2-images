@@ -9,7 +9,7 @@ Linux `7.3.9-jmsc200a-b3`, branch `sc2-v7.3.9` of linux-amlogic-sc2, commit
 | Download | Size |
 |---|---|
 | `jmsc200a-linux-0.1.0-beta3.zip` (server) | 287 MiB |
-| `jmsc200a-linux-desktop-0.1.0-beta3.zip` (Desktop) | added later |
+| `jmsc200a-linux-desktop-0.1.0-beta3.zip` (Desktop) | 865 MiB |
 
 The SHA-256 of each download is in the `.sha256` file next to it and in the
 release notes (a checksum cannot be written into the file it checks).
@@ -18,10 +18,11 @@ release notes (a checksum cannot be written into the file it checks).
 README warning).
 
 **Two downloads of the same beta3.** The **server image**
-(`jmsc200a-linux-0.1.0-beta3.zip`) comes first. The **Desktop image**
-(`jmsc200a-linux-desktop-0.1.0-beta3.zip`) is added to this release later,
-after its video playback fix (mpv and Firefox) and a test on the author's
-screen. Both have the same kernel, installer and rescue system.
+(`jmsc200a-linux-0.1.0-beta3.zip`) is Debian without a desktop, used over
+SSH or the text console. The **Desktop image**
+(`jmsc200a-linux-desktop-0.1.0-beta3.zip`) adds a desktop for the TV (see
+[Desktop image](#desktop-image-second-download) below). Both have the same
+kernel, installer and rescue system; download the one you want.
 
 **Testers wanted.** This is a beta. We skipped the planned 2-hour combined
 stress run before release: people who install beta3 are the testers. Most
@@ -103,7 +104,9 @@ How to read the marks:
   frames, both with 1080p output and at native 4K. *Tested on the box.* Kodi
   uses the same V4L2 decoder and shows the frames through the GPU (see the
   Desktop image section); mpv and Firefox use VA-API (next items). Firefox
-  itself on the box: *Pending* (Desktop image test).
+  itself on the box: H.264 in hardware on the author's screen with an
+  earlier build (a local test page); YouTube in Firefox (H.264 through the
+  new setting) was not re-tested on the box for this build.
 - **VA-API (mpv, Firefox):** H.264 and 8-bit HEVC are decoded in hardware
   through VA-API, bit-exact against software decoding. *Tested on the box*
   (test clips). VP9 is decoded in software in beta3 (see the Desktop image
@@ -119,8 +122,9 @@ How to read the marks:
 - **AV1 in software:** AV1 is decoded in software in every player on the
   Desktop image (mpv, Firefox, Kodi, GStreamer players); on YouTube Firefox
   gets H.264, which plays in hardware. AV1 hardware decoding returns
-  once the decoder handles errors safely (beta4). *Pending* (Desktop image
-  test).
+  once the decoder handles errors safely (beta4). Checked on the box:
+  VA-API and GStreamer offer no AV1 hardware decoder and Firefox has AV1
+  off. Playing an AV1 video: *Pending*.
 - **GStreamer fix:** Debian 13's GStreamer 1.26.2 copied every 1080p HEVC
   frame through the CPU. The images include the upstream fix (from 1.26.5).
 - **Decoder firmware from your own box:** the decoder needs Amlogic
@@ -216,7 +220,7 @@ How to read the marks:
   5 Gb/s: *needs testers* (send `lsusb -t` with a USB 3 stick in the blue
   port; `5000M` means it works; a USB 2 stick works there at 480 Mb/s).
 
-### Desktop image (second download, comes later)
+### Desktop image (second download)
 
 - LXQt on Wayland (labwc) set up for a TV, automatic login (can be turned
   off), Kodi 22 as a second session, Firefox with hardware video decoding
@@ -225,12 +229,16 @@ How to read the marks:
   Guide: [docs/DESKTOP.md](docs/DESKTOP.md). The image installs and the
   desktop starts and logs in by itself: *Tested on the box* (full
   installation on a second, stock box). Video in mpv and Firefox and sound
-  in the desktop programs: *Pending* (author's screen test, after the VA-API
-  fix).
+  in the desktop programs: mpv played H.264 and 8-bit HEVC in hardware on
+  the author's screen, and with this build H.264 1080p and HEVC 4K60 in
+  hardware on the box (without a screen); a test tone played over HDMI.
+  *Tested on the box.* Firefox played H.264 in hardware on the author's
+  screen with an earlier build (a local test page); YouTube in Firefox
+  (H.264 through the new setting) was not re-tested on the box for this
+  build.
 - `jmsc200a-browser` checks the browsers' repository keys without needing
   `gpg-agent` (before, `sudo jmsc200a-browser brave` could stop silently).
-  Checked while building the image (Mozilla's key); on the box *pending*
-  with the Desktop test.
+  Checked while building the image (Mozilla's key); on the box: *Pending*.
 - **Kodi:** started from the menu, played H.264 1080p, HEVC 4K60 and VP9
   4K60 with hardware decoding and correct colours and a test tone over
   HDMI, and returned to the desktop by itself. *Tested on the box* (real
@@ -248,13 +256,20 @@ How to read the marks:
   videos showed green pictures on YouTube. On YouTube, Firefox now gets
   H.264, decoded in hardware up to 1080p (no 4K on YouTube in beta3). H.264
   and HEVC files, 4K HEVC included, still play in hardware; 4K VP9 files
-  may stutter. Hardware VP9 is planned for beta4. *Pending* box check.
+  may stutter. Hardware VP9 is planned for beta4. *Tested on the box*
+  (without a screen): VA-API, GStreamer and Kodi's FFmpeg offer no VP9
+  hardware decoder, a VP9 video made with libvpx's default settings decodes
+  in software exactly like the reference, and a 4K60 VP9 file drops frames
+  in software. YouTube in Firefox (H.264 through the new setting) was not
+  re-tested on the box for this build.
 - **Desktop programs start at full HDMI volume; the TV controls the level:**
   mpv, Firefox and the other programs that play through PipeWire started at
   40 % on the HDMI output, too quiet on a TV (found on the box). Now the
   HDMI output starts at 100 % (0 dB) at a user's first login; later changes
   are remembered. Bluetooth headphones keep PipeWire's default, and Kodi (which
-  plays to HDMI directly at full level) is unchanged. On the box *pending*.
+  plays to HDMI directly at full level) is unchanged. *Tested on the box*:
+  the HDMI output went from 40 % to 100 % at the first login, and a level
+  set by the user (50 %) was kept at the next login.
 - **Switching between the desktop and Kodi waits for the old session:** the
   switch now ends the old session completely before the new one starts.
   Before, switching away from a running Kodi left Kodi running in the
@@ -276,7 +291,10 @@ How to read the marks:
   Kodi at boot; leaving Kodi still goes to the desktop, and the next boot
   starts Kodi again. Back to the desktop:
   `sudo rm /etc/jmsc200a/autologin-session`. See
-  [docs/DESKTOP.md](docs/DESKTOP.md#first-steps-on-the-tv). *Pending*.
+  [docs/DESKTOP.md](docs/DESKTOP.md#first-steps-on-the-tv). *Tested on the
+  box*: with the setting the box started Kodi, leaving Kodi went to the
+  desktop and the next boot started Kodi again; without it the box started
+  the desktop.
 - **File manager:** USB sticks appear and can be opened and safely removed;
   Computer and Trash work (gvfs and udisks2 are now in the image; before,
   Computer and Trash failed and USB sticks never appeared). The desktop shows
@@ -286,7 +304,9 @@ How to read the marks:
   internal storage: *Tested on the box*; USB sticks: *Pending*.
 - **Compressed swap in RAM** (zram, half of the memory) so Firefox and other
   large programs do not run out of memory on 2 GB boxes (before, Firefox with
-  YouTube caused heavy memory pressure and stutter). *Pending* box check.
+  YouTube caused heavy memory pressure and stutter). *Tested on the box*:
+  948 MiB of compressed swap (lzo-rle) is active after the start. Firefox
+  with YouTube was not re-tested on the box for this build.
 - Made for a TV: Kodi in the menu (*Sound & Video* > *Kodi*; leaving Kodi
   returns to the desktop without logging in); pictures open in LXImage,
   videos and music in mpv (before, the file manager opened them in
@@ -296,7 +316,9 @@ How to read the marks:
   Bluetooth, time zone, keyboard, screen size) in
   [docs/DESKTOP.md](docs/DESKTOP.md#first-steps-on-the-tv). The optional
   AAC plugin no longer holds back Debian's PipeWire security updates.
-  Settings checked on a copy of the Desktop system; on the box *pending*.
+  Settings checked on a copy of the Desktop system; on the box, the file
+  types, Kodi in the menu, no Suspend, the locale and the panel height:
+  *Tested on the box*.
 - **No more GPU errors when a program closes:** the Desktop image ships
   Mesa 26.1.6 with the upstream fix for GPU errors and a short pause when a
   program that draws with the GPU closes (Mesa MR 44680, from Mesa 26.3).

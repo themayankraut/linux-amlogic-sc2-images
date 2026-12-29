@@ -1,10 +1,13 @@
 # Desktop image
 
-> **Beta3:** the Desktop image (`jmsc200a-linux-desktop-0.1.0-beta3.zip`) is a second download
-> of the same beta3 release. It is added after the server image, once its video playback fix
-> (mpv and Firefox) is done and the author has tried it on a screen. Installing it and the
-> desktop starting and logging in by itself are *tested on the box* (on a second, stock box).
-> Video in mpv and Firefox, and Kodi, are *pending*; the Bluetooth codecs *need testers*.
+> **Beta3:** the Desktop image (`jmsc200a-linux-desktop-0.1.0-beta3.zip`) is the second download
+> of the beta3 release, next to the server image. Installing it and the desktop starting and
+> logging in by itself are *tested on the box* (on a second, stock box). Video in mpv and
+> Firefox, and Kodi: mpv and Kodi *tested on the box* (H.264 and HEVC in hardware, 4K60 HEVC
+> included, on the author's screen; re-checked without a screen for this build). Firefox played H.264
+> in hardware on the author's screen with an earlier build (a local test page); YouTube in
+> Firefox (H.264 through the new setting) was not re-tested on the box for this build.
+> The Bluetooth codecs *need testers*.
 > For the Jio JMSC200A only, like the server image. It installs exactly like the server image:
 > [INSTALL.md](INSTALL.md).
 
@@ -126,7 +129,9 @@ in beta 3); H.264 and HEVC files, 4K HEVC included, still play in hardware, and 
 stutter. Hardware VP9 is planned for beta 4, and AV1 hardware decoding returns once the decoder
 handles errors safely (beta 4). A damaged or unusual video file can make the hardware
 video decoder time out; in rare cases this can make the system unstable until a restart. A fix that
-stops the decoder safely is planned for beta 4. Video in Firefox on a screen: *pending*.
+stops the decoder safely is planned for beta 4. Video in Firefox on a screen: H.264 in hardware on
+the author's screen with an earlier build (a local test page); YouTube in Firefox (H.264 through
+the new setting) was not re-tested on the box for this build.
 
 The Desktop image ships Mesa 26.1.6 with the upstream fix for GPU errors and a short pause when a
 program that draws with the GPU closes (Mesa MR 44680, from Mesa 26.3). *Tested on the box:* 0 GPU

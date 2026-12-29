@@ -34,7 +34,7 @@ Project author: **Mayank Raut**. Kernel patches:
 adds hardware video decoding, HDMI audio, 4K/HDR output, FreeSync, a seamless boot logo, a faster
 CPU and storage, the front LED and pinhole, and both USB ports as hosts. It is a beta for testers: some features could
 not be tested here. The [changelog](CHANGELOG.md) says what was tested on the box and what still
-needs testers. A Desktop image follows later as a second download of the same beta3.
+needs testers. Beta3 comes as two downloads: a server image and a Desktop image.
 
 ## Where do I get Debian?
 
@@ -43,9 +43,13 @@ needs testers. A Desktop image follows later as a second download of the same be
 - [Installer ZIP (server)](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3/jmsc200a-linux-0.1.0-beta3.zip)
 - [SHA-256 checksum](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3/jmsc200a-linux-0.1.0-beta3.zip.sha256)
 
-The **Desktop image** (`jmsc200a-linux-desktop-0.1.0-beta3.zip`: a light desktop for the TV,
-Kodi, Firefox) will be added to the same release later, after its video playback fix and a test
-on the author's screen. See [docs/DESKTOP.md](docs/DESKTOP.md).
+Or the **Desktop image**, the second download of the same release (a light desktop for the TV,
+Firefox, Kodi, mpv; same kernel, installer and rescue system), with its own checksum:
+
+- [Installer ZIP (Desktop)](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3/jmsc200a-linux-desktop-0.1.0-beta3.zip)
+- [SHA-256 checksum](https://github.com/themayankraut/linux-amlogic-sc2-images/releases/download/v0.1.0-beta3/jmsc200a-linux-desktop-0.1.0-beta3.zip.sha256)
+
+See [docs/DESKTOP.md](docs/DESKTOP.md).
 
 **Already running beta2?** Beta2 to beta3 is a **fresh installation**: the beta2 update tool cannot
 replace the device tree that the bootloader loads, and beta3 needs a new one. Copy your files off
@@ -55,8 +59,10 @@ the box, return it to stock Android with your old backup, get root access in And
 tree too, so later releases should not need this.
 
 GitHub's **Code → Download ZIP** and **Source code** archives contain build sources only.
-The [beta3 source tag](https://github.com/themayankraut/linux-amlogic-sc2-images/tree/v0.1.0-beta3)
-matches the installer source and guides bundled in the ZIP.
+The [beta3 source tag](https://github.com/themayankraut/linux-amlogic-sc2-images/tree/v0.1.0-beta3-desktop)
+`v0.1.0-beta3-desktop` matches the installer source and guides bundled in both ZIPs, server and
+Desktop. (`v0.1.0-beta3` marks the sources of the first server ZIP, which was replaced by a
+rebuild from `v0.1.0-beta3-desktop`.)
 
 The installer takes the Debian system from `images/rescue.img` and unpacks it onto
 internal storage. The ZIP also contains the kernel, modules, device tree and rescue system.
@@ -120,7 +126,7 @@ box: treat it as unknown.
 | VRR | yes | FreeSync, low framerate compensation (timing tested; needs testers with a FreeSync monitor) |
 | HDMI audio | yes | PCM 32-96 kHz (tested). Dolby/DTS passthrough incl. TrueHD/DTS-HD MA (simulated; needs testers with an AV receiver) |
 | GPU | yes | Mali-G31 with panfrost (OpenGL ES 3.1), up to 846 MHz, Mesa 26 from Debian backports (tested on two boxes); the Desktop image has Mesa 26.1.6 with the upstream fix for GPU errors when a GPU program closes (tested) |
-| Hardware video decoding | yes | H.264, HEVC (8/10-bit), VP9, AV1, MPEG-2, MJPEG (tested); video straight to the screen: 4K30 H.264 at 29.97 fps and 4K60 HEVC at 59.9 fps with no dropped frames in our test player (tested). Kodi, mpv and Firefox on the Desktop image: pending. In beta3 the Desktop image decodes VP9 and AV1 in software (hardware in beta4; YouTube in Firefox: H.264 up to 1080p in hardware). MPEG-4 Part 2 (DivX/Xvid) on the CPU |
+| Hardware video decoding | yes | H.264, HEVC (8/10-bit), VP9, AV1, MPEG-2, MJPEG (tested); video straight to the screen: 4K30 H.264 at 29.97 fps and 4K60 HEVC at 59.9 fps with no dropped frames in our test player (tested). Kodi, mpv and Firefox on the Desktop image: Kodi and mpv tested (H.264 and HEVC in hardware, 4K60 HEVC included); Firefox H.264 in hardware tested with an earlier build, YouTube not re-tested for this build. In beta3 the Desktop image decodes VP9 and AV1 in software (hardware in beta4; YouTube in Firefox: H.264 up to 1080p in hardware). MPEG-4 Part 2 (DivX/Xvid) on the CPU |
 | Front LED, reset pinhole | yes | LEDs, LED states and pinhole key tested; 5 s pinhole rescue restart tested with a simulated button press |
 | Crypto engine, 2D accelerator (GE2D) | yes | tested |
 | Thermal | yes | CPU throttling from 85 °C |
@@ -176,7 +182,7 @@ again (as Android), but **Linux and your files in `/home` are lost**. Keep copie
 | [docs/UPDATES.md](docs/UPDATES.md) | system and kernel updates, snapshots, rollback |
 | [docs/FIRMWARE.md](docs/FIRMWARE.md) | Wi-Fi / Bluetooth and video decoder firmware |
 | [docs/USB.md](docs/USB.md) | the two USB ports, USB network link to a PC, cable warning |
-| [docs/DESKTOP.md](docs/DESKTOP.md) | the Desktop image (second download, later) |
+| [docs/DESKTOP.md](docs/DESKTOP.md) | the Desktop image (second download) |
 | [docs/DESIGN.md](docs/DESIGN.md) | partition layout and boot chain in detail |
 | [docs/BUILDING.md](docs/BUILDING.md) | building the release yourself |
 | [CHANGELOG.md](CHANGELOG.md) | releases and test log |

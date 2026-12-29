@@ -56,9 +56,8 @@ has been changed on the box at that point.
 
 From [Releases](https://github.com/themayankraut/linux-amlogic-sc2-images/releases), download
 the installer ZIP and its `.zip.sha256` file into the same folder. Beta3 has two ZIPs:
-`jmsc200a-linux-0.1.0-beta3.zip` (server image, available first) and
-`jmsc200a-linux-desktop-0.1.0-beta3.zip` (Desktop image, added later, see
-[DESKTOP.md](DESKTOP.md)). The installer and the steps are the same for both. Skip GitHub's
+`jmsc200a-linux-0.1.0-beta3.zip` (server image) and
+`jmsc200a-linux-desktop-0.1.0-beta3.zip` (Desktop image, see [DESKTOP.md](DESKTOP.md)). The installer and the steps are the same for both. Skip GitHub's
 **Source code** archives: they do not include Debian.
 
 **Debian 13 ARM64 is already inside `images/rescue.img` in the ZIP.** Rescue prepares the
