@@ -222,7 +222,8 @@ confirm_risk() {
 	warning
 	say "  Next: the inactive boot partition, cache and the boot settings are written,"
 	say "  then the box restarts and erases Android's user data to install Linux."
-	say "  Keep the box powered during the whole installation (up to 30 minutes)."
+	say "  Keep the box powered during the whole installation (up to 45 minutes), even"
+	say "  when the TV shows only the boot logo for a long time."
 	ask "  Type I ACCEPT THE RISK to install, anything else to stop:"
 	[ "$REPLY" = "I ACCEPT THE RISK" ] || { say "  Stopped. Nothing was written to the box."; exit 0; }
 }
@@ -276,16 +277,53 @@ port22() { # host -> 0 if TCP 22 answers
 
 wait_linux() {
 	head_ "Waiting for Linux"
-	say "  The box restarts into the rescue system, prepares the Linux file system, restarts"
-	say "  and unpacks Debian: 5-20 minutes. The box must be on Ethernet to be found."
-	say "  Do NOT unplug the box. The TV login screen shows the IP address when it is done."
-	start=$(date +%s); state=""
-	while [ $(( $(date +%s) - start )) -lt 1800 ]; do
+	say "  The box now installs Linux by itself. DO NOT UNPLUG THE BOX, even if the TV"
+	say "  shows only the boot logo for a long time. What happens:"
+	say "   1. rescue system (under a minute): prepares the Linux file system, restarts"
+	say "   2. first start: Debian is unpacked. The TV shows ONLY the boot logo, with no"
+	say "      text and no progress, for about 5 minutes (server image) or about 15"
+	say "      minutes (Desktop image). This is normal."
+	say "   3. Linux starts: a text login (server image) or the desktop (Desktop image)"
+	say "  In total up to about 25 minutes. Unplugging the box now stops the installation"
+	say "  (Android comes back, or the box stays in the rescue system; docs/RECOVERY.md, case C)."
+	say "  The box must be on Ethernet to be found."
+	start=$(date +%s); state=""; next=60; gone=0; rsince=0; rwarned=""
+	while [ $(( $(date +%s) - start )) -lt 2700 ]; do
 		el=$(( $(date +%s) - start ))
-		if port22 jmsc200a.local; then LINUXHOST=jmsc200a.local; say "  [${el}s] Linux is up"; return 0; fi
-		if port22 jmsc200a-rescue.local && [ "$state" != rescue ]; then state=rescue; say "  [${el}s] rescue system is running (stage 2)"; fi
+		t=$(printf '%02d:%02d' $((el / 60)) $((el % 60)))
+		if [ $el -ge $next ]; then
+			next=$((next + 60))
+			case $state in
+			rescue) what="rescue system running (step 1 of 3)" ;;
+			unpack) what="probably unpacking Debian (step 2 of 3, the TV shows only the logo)" ;;
+			*) what="installing (the box is not visible on the network yet; this is normal)" ;;
+			esac
+			say "  [$t] still waiting: $what. Do not unplug the box."
+			[ $((el / 60)) = 30 ] && warn "this is taking longer than usual. Leave the box on for 15 more minutes."
+			if [ "$state" = rescue ] && [ $((el - rsince)) -ge 900 ] && [ -z "$rwarned" ]; then
+				rwarned=1
+				warn "the rescue system has been running for over 15 minutes: the installation has"
+				warn "probably stopped. Leave the box on and see docs/RECOVERY.md, case C."
+			fi
+		fi
+		if port22 jmsc200a.local; then LINUXHOST=jmsc200a.local; say "  [$t] Linux is up"; return 0; fi
+		if port22 jmsc200a-rescue.local; then
+			gone=0
+			[ "$state" != rescue ] && { state=rescue; rsince=$el; say "  [$t] rescue system is running (step 1 of 3)"; }
+		elif [ "$state" = rescue ]; then
+			gone=$((gone + 1))
+			if [ $gone -ge 3 ]; then
+				state=unpack
+				say "  [$t] the rescue system has finished; the box restarted and unpacks Debian now."
+				say "          The TV shows ONLY the boot logo for about 5 (server) to 15 (Desktop) minutes."
+				say "          Do not unplug the box."
+			fi
+		fi
 		if [ $el -gt 120 ] && adb devices | grep -q "^${SERIAL}[[:space:]]*device"; then
-			warn "Android has started instead of Linux: the installation did not finish."
+			warn "Android has started instead of Linux: the installation did not finish"
+			warn "(usually the box lost power during the installation)."
+			warn "Keep your existing backup folder and do NOT make a new backup. To try again:"
+			warn "3) Return to stock Android with that backup, then 1) Install (docs/RECOVERY.md, case C)."
 			step_diagnose; die "see the diagnostics file and docs/RECOVERY.md"
 		fi
 		sleep 5
@@ -301,9 +339,10 @@ step_install() {
 		say "  INSTALLATION COMPLETE"
 		say "  Log in with:  ssh $USERNAME@$LINUXHOST   (Wi-Fi: sudo nmtui)"
 	else
-		warn "Linux did not answer on the network within 30 minutes."
+		warn "Linux did not answer on the network within 45 minutes."
 		say "  If the TV shows a login screen, it worked: log in there and run 'ip addr'."
-		say "  Otherwise see docs/RECOVERY.md."
+		say "  If the TV still shows only the boot logo, leave the box on for 15 more minutes"
+		say "  and look again. Otherwise see docs/RECOVERY.md, case C."
 	fi
 	say "  Your backup: $BACKUPDIR"
 }

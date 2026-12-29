@@ -337,7 +337,8 @@ function Confirm-Risk {
 	Say ""
 	Say "  Next: the inactive boot partition, cache and boot settings are written," "Yellow"
 	Say "  then the box restarts and erases Android's user data to install Linux." "Yellow"
-	Say "  Keep the box powered during the whole installation (up to 30 minutes)." "Yellow"
+	Say "  Keep the box powered during the whole installation (up to 45 minutes), even" "Yellow"
+	Say "  when the TV shows only the boot logo for a long time." "Yellow"
 	$a = Ask "  Type I ACCEPT THE RISK to install, anything else to stop"
 	if ($a.Trim() -cne "I ACCEPT THE RISK") { Say "  Stopped. Nothing was written to the box." "Yellow"; exit 0 }
 }
@@ -425,22 +426,57 @@ function Test-Port([string]$h, [int]$port) {
 
 function Wait-Linux {
 	Head "Waiting for Linux"
-	Say "  The box now restarts into the rescue system, prepares the Linux file system,"
-	Say "  restarts again and unpacks Debian. The TV may stay black or show text for a"
-	Say "  while. This takes 5-20 minutes. Do NOT unplug the box."
+	Say "  The box now installs Linux by itself. DO NOT UNPLUG THE BOX, even if the TV"
+	Say "  shows only the boot logo for a long time. What happens:" "Yellow"
+	Say "   1. rescue system (under a minute): prepares the Linux file system, restarts" "Yellow"
+	Say "   2. first start: Debian is unpacked. The TV shows ONLY the boot logo, with no" "Yellow"
+	Say "      text and no progress, for about 5 minutes (server image) or about 15" "Yellow"
+	Say "      minutes (Desktop image). This is normal." "Yellow"
+	Say "   3. Linux starts: a text login (server image) or the desktop (Desktop image)" "Yellow"
+	Say "  In total up to about 25 minutes. Unplugging the box now stops the installation"
+	Say "  (Android comes back, or the box stays in the rescue system; docs\RECOVERY.md, case C)."
 	Say "  The box must be connected to your router with an Ethernet cable to be found."
 	Say "  When the TV shows a login screen with an IP address, you can also type that"
 	Say "  address here and press Enter."
-	$t0 = Get-Date; $state = ""; $hostTyped = ""; $buf = ""
-	while (((Get-Date) - $t0).TotalMinutes -lt 30) {
+	$t0 = Get-Date; $state = ""; $hostTyped = ""; $buf = ""; $nextNote = 60; $rescueSince = 0; $rescueGone = 0; $rescueWarned = $false
+	while (((Get-Date) - $t0).TotalMinutes -lt 45) {
+		$el = (Get-Date) - $t0
+		if ($el.TotalSeconds -ge $nextNote) {
+			$nextNote += 60
+			$what = switch ($state) {
+				"rescue" { "rescue system running (step 1 of 3)" }
+				"unpack" { "probably unpacking Debian (step 2 of 3, the TV shows only the logo)" }
+				default { "installing (the box is not visible on the network yet; this is normal)" }
+			}
+			Say ("  [{0:mm\:ss}] still waiting: {1}. Do not unplug the box." -f $el, $what)
+			$m = [math]::Floor($el.TotalMinutes)
+			if ($m -eq 30) { Warn "this is taking longer than usual. Leave the box on for 15 more minutes." }
+			if ($state -eq "rescue" -and $el.TotalSeconds - $rescueSince -ge 900 -and -not $rescueWarned) {
+				$rescueWarned = $true
+				Warn "the rescue system has been running for over 15 minutes: the installation has"
+				Warn "probably stopped. Leave the box on and see docs\RECOVERY.md, case C."
+			}
+		}
+		$rescueUp = $false
 		foreach ($h in @($hostTyped, "jmsc200a.local", "jmsc200a-rescue.local") | Where-Object { $_ }) {
 			if (Test-Port $h 22) {
 				if ($h -eq "jmsc200a-rescue.local") {
-					if ($state -ne "rescue") { $state = "rescue"; Say ("  [{0:mm\:ss}] rescue system is running (stage 2)" -f ((Get-Date) - $t0)) }
+					$rescueUp = $true; $rescueGone = 0
+					if ($state -ne "rescue") { $state = "rescue"; $rescueSince = ((Get-Date) - $t0).TotalSeconds; Say ("  [{0:mm\:ss}] rescue system is running (step 1 of 3)" -f ((Get-Date) - $t0)) }
 				} else {
 					Say ("  [{0:mm\:ss}] Linux is up at {1}" -f ((Get-Date) - $t0), $h) "Green"
 					return $h
 				}
+			}
+		}
+		# rescue gone after it was seen: stage 2 restarted the box into the first start
+		if ($state -eq "rescue" -and -not $rescueUp) {
+			$rescueGone++
+			if ($rescueGone -ge 3) {
+				$state = "unpack"
+				Say ("  [{0:mm\:ss}] the rescue system has finished; the box restarted and unpacks Debian now." -f ((Get-Date) - $t0))
+				Say "          The TV shows ONLY the boot logo for about 5 (server) to 15 (Desktop) minutes." "Yellow"
+				Say "          Do not unplug the box." "Yellow"
 			}
 		}
 		$old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
@@ -449,7 +485,10 @@ function Wait-Linux {
 		if (((Get-Date) - $t0).TotalSeconds -gt 120 -and ($devs -match ([regex]::Escape($script:Serial) + '\s+device'))) {
 			if ($state -ne "android") {
 				$state = "android"
-				Warn "Android has started instead of Linux. The installation did not finish."
+				Warn "Android has started instead of Linux. The installation did not finish"
+				Warn "(usually the box lost power during the installation)."
+				Warn "Keep your existing backup folder and do NOT make a new backup. To try again:"
+				Warn "3) Return to stock Android with that backup, then 1) Install (docs\RECOVERY.md, case C)."
 				Warn "Collecting the box's logs..."
 				Step-Diagnose
 				Die "see the diagnostics file and docs\RECOVERY.md"
@@ -487,10 +526,11 @@ function Step-Install {
 		Say "  or on the TV with a USB keyboard. Wi-Fi: run 'sudo nmtui'." "Green"
 		Say "  Updates, snapshots and recovery: see the docs folder / README." "Green"
 	} else {
-		Warn "Linux did not answer on the network within 30 minutes."
+		Warn "Linux did not answer on the network within 45 minutes."
 		Say "  If the TV shows a login screen, the installation worked: log in there,"
 		Say "  and run 'ip addr' to see the address (the box may not be on Ethernet)."
-		Say "  Otherwise see docs\RECOVERY.md (do not unplug the box while text is still scrolling)."
+		Say "  If the TV still shows only the boot logo, leave the box on for 15 more minutes"
+		Say "  and look again. Otherwise see docs\RECOVERY.md, case C."
 	}
 	Say "  Your backup: $($script:BackupDir)" "Yellow"
 }
