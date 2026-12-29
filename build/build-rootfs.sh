@@ -32,6 +32,10 @@ MAINONLY="network-manager alsa-utils"
 # video decoder (jmsc200a-vendorfw needs python3 + dmsetup; Debian's
 # tee-supplicant.service runs our RPMB_EMU=OFF build) and the pinhole daemon
 MAINONLY="$MAINONLY python3 dmsetup tee-supplicant"
+# Wi-Fi and Bluetooth firmware of the RTL8822CS (SDIO 024c:c822) fitted to some boxes:
+# rtw88/rtw8822c_fw.bin, rtl_bt/rtl8822cs_fw.bin + _config.bin (non-free-firmware, see
+# sources.list below). The RTL8822ES firmware is not in it; stage 1 takes that from the box.
+MAINONLY="$MAINONLY firmware-realtek"
 
 mounts_off() {
 	for d in "$@"; do

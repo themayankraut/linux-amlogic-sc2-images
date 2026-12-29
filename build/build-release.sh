@@ -147,11 +147,19 @@ for root in "$W/rootfs/main" "$W/rootfs/rescue"; do
 		grep -rIl 'nameserver' etc
 	} 2>/dev/null || true)
 	[ -z "$traces" ] || { echo "build machine traces (DNS setup, host paths) in $root:"; echo "$traces"; exit 1; }
+	# no keys and none of the firmware each box brings itself: the RTL8822ES Wi-Fi/Bluetooth files
+	# (stage 1 takes them from the box's Android), the video decoder microcode and its TA
 	if find "$root" \( -name authorized_keys -o -name 'ssh_host_*_key' -o -name 'id_ed25519' \
-		-o -name 'rtl8822*' -o -name 'rtw8822*bin' \
+		-o -name 'rtw8822e_*' -o -name 'rtl8822es_*' \
 		-o -name 'video_ucode.bin' -o -name '526fc4fc-*.ta' \) -print -quit | grep -q .; then
 		echo "unexpected keys or device firmware in $root"; exit 1
 	fi
+	# other RTL8822 firmware only from a Debian package (firmware-realtek: RTL8822CS, ...); a file
+	# no package owns was copied in by hand (paths compared with /usr/lib and /lib merged)
+	unowned=$(comm -23 \
+		<(cd "$root" && find . \( -name 'rtl8822*' -o -name 'rtw8822*bin' \) | sed 's#^\.##; s#^/usr/lib/#/lib/#' | LC_ALL=C sort -u) \
+		<(cat "$root"/var/lib/dpkg/info/*.list | sed 's#^/usr/lib/#/lib/#' | LC_ALL=C sort -u))
+	[ -z "$unowned" ] || { echo "RTL8822 firmware in $root that no Debian package owns:"; echo "$unowned"; exit 1; }
 done
 log "boot-ml.img (mainline kernel + initramfs)"
 # initramfs = init + MODES + modules.order from this repository, the btrfs
