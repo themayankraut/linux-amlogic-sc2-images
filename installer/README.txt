@@ -43,8 +43,10 @@ How to install
    - asks for your Linux user name and password,
    - asks you to type I ACCEPT THE RISK,
    - installs and waits until Linux has started. The box restarts and
-     installs Linux by itself (5-20 minutes). The TV may stay black.
-     Do not unplug the box.
+     installs Linux by itself (up to about 25 minutes). For about 15
+     minutes (Desktop image; about 5 for the server image) the TV shows
+     ONLY the boot logo, with no text and no progress: this is normal.
+     Do NOT unplug the box (docs/INSTALL.md, step 4).
 5. Log in with the user name and password you chose:
    ssh <user>@jmsc200a.local  (or the IP address shown on the TV),
    or with a USB keyboard on the TV. The Desktop image logs in on the TV

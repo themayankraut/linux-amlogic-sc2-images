@@ -75,8 +75,9 @@ You don't need a Debian ISO, a separate root filesystem download or a flashing t
 5. Choose **1) Install Linux** and follow the instructions. The installer checks everything first,
    makes and verifies a backup of the box on your PC (about 4 GB, 5-15 minutes; **excludes
    Android user data**) and asks for your user name and password. Then the box restarts and
-   installs Linux by itself (5-20 minutes; the TV may stay black; don't unplug it). The installer
-   waits until Linux has started.
+   installs Linux by itself: up to about 25 minutes, of which about 15 minutes (Desktop image; about
+   5 for the server image) with **only the boot logo on the TV**. Don't unplug it then. The installer
+   prints what it sees every minute and waits until Linux has started.
 6. Log in: `ssh <your user>@jmsc200a.local`, or with a USB keyboard on the TV. The Desktop image
    logs in on the TV by itself.
 

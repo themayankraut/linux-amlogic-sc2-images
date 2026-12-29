@@ -1,7 +1,8 @@
 # Recovery: when something goes wrong
 
 First: **don't panic, and don't write anything to the box by hand.** Power-cycling the box moves on
-to the next fallback by itself.
+to the next fallback by itself. **Never power-cycle during an installation**, even if the TV shows
+only the boot logo for 15 minutes or more (see [INSTALL.md, step 4](INSTALL.md#step-4-wait)).
 
 "Power-cycle" below means: unplug the power adapter, wait 10 seconds, plug it back in, then wait
 3 minutes.
@@ -72,11 +73,45 @@ Android came back during the installation, or the installer printed STOPPED.
   again.
 - **STOPPED in stage 1**: the box was not restarted. Stage 1 writes only the inactive boot partition
   and `cache`, and changes the boot settings only as its very last step after all checks. Run the
-  installer again; it continues with your existing backup.
-- **Android came back after stage 1**: Android's user data was erased (by stage 2 or by Android
-  itself); set up Android again if it asks, re-enable USB debugging, and run the installer with
-  **4) Collect diagnostics**. Open an issue with the `diagnostics-<date>.txt` file. You can run the
-  installation again, or return to stock (below).
+  installer again; it continues with your existing backup. Exception: if an earlier installation
+  attempt got past stage 1, stage 1 now stops with *"boot_a (or boot_b) differs from the verified
+  backup; take a fresh backup"*. **Don't take a fresh backup** in that case (it would contain Linux,
+  not stock Android). Do as described in the next point instead.
+- **Android came back after stage 1** (usually because the box lost power during the
+  installation): if the power was cut before Android's user data was erased, Android starts with
+  your apps; otherwise Android erases its user data itself and starts like after a factory reset.
+  Either way Android works and keeps starting. Nothing is broken.
+  1. Keep your existing backup folder and **don't make a new backup**: the box now has Linux in its
+     spare boot slot, so a new backup would not be a copy of stock Android.
+  2. Set up Android again if it asks, re-enable USB debugging and root (after a factory reset,
+     Magisk must be installed again; `rootshell2.jar` works from the installer folder).
+  3. Optional, to help: run the installer with **4) Collect diagnostics** and open an issue with
+     the `diagnostics-<date>.txt` and `install-log-<date>.txt` files.
+  4. To install again: run the installer with **3) Return to stock Android** and your
+     **original** backup, let Android start, enable USB debugging and root again, then run
+     **1) Install Linux** with the same backup. This time leave the box powered until the
+     installer prints `INSTALLATION COMPLETE` (up to about 25 minutes).
+- **Every start ends in the rescue system** (the TV shows `jmsc200a-rescue login:`, the box answers
+  as `jmsc200a-rescue.local`): usually the box lost power during the first start, while the TV
+  showed only the boot logo. Linux was not completely unpacked; Android's user data is already
+  erased. The installation can be finished from the rescue system without a new backup:
+  1. Leave the box on, connected to your router by Ethernet.
+  2. On the PC, in the installer folder (Windows: PowerShell; Linux: a terminal; the password is
+     the one you chose in the installer):
+     ```
+     scp box/rescue-retry-first-start.sh root@jmsc200a-rescue.local:/root/
+     ssh root@jmsc200a-rescue.local sh /root/rescue-retry-first-start.sh
+     ```
+     (Without a network: copy the file to a USB stick, log in on the TV as `root` with a USB
+     keyboard, `mount /dev/sda1 /mnt` and run `sh /mnt/rescue-retry-first-start.sh`.)
+     This only shows the state and changes nothing. It says `RETRY POSSIBLE` only if stage 2
+     finished, Linux has never run on this box, there is no complete Linux on userdata and the
+     Debian copy on `cache` is intact; otherwise it explains why not (send that output with an
+     issue).
+  3. If it says `RETRY POSSIBLE`: log in (`ssh root@jmsc200a-rescue.local` or on the TV) and run
+     `sh /root/rescue-retry-first-start.sh retry`, then type `RETRY`. The box restarts and unpacks
+     Debian again: the TV shows only the boot logo for about 5 (server image) to 15 (Desktop image)
+     minutes. **Don't unplug it.** Then log in as after a normal installation.
 
 ## D. Android starts instead of Linux
 

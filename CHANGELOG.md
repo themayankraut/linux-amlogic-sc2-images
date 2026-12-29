@@ -348,6 +348,19 @@ How to read the marks:
   update was confirmed after the two-minute check, and the fallback device
   tree stayed untouched.
 
+- **Installation, both images: clearer waiting.** While the box installs itself,
+  the installer on the PC prints every minute which phase it sees (rescue
+  system, unpacking Debian) and how long it has been waiting, and it now waits
+  up to 45 minutes. The guide explains that during the first start the TV shows
+  **only the boot logo for about 15 minutes** (Desktop image; about 5 minutes
+  for the server image), and that the box must not be unplugged then. If
+  Android came back, [docs/RECOVERY.md](docs/RECOVERY.md#c-the-installation-did-not-finish)
+  explains how to install again with your original backup. A new tool,
+  `box/rescue-retry-first-start.sh`, finishes an installation whose first start
+  was interrupted, from the rescue system. Tested offline (both installers
+  against a simulated box in 6 situations each; the tool in 11 cases); not yet
+  used on a box.
+
 ### Upstream
 
 Many of the kernel changes for this box have been sent to the Linux kernel mailing
@@ -357,6 +370,11 @@ project.
 
 ### Known limitations
 
+- **During the first start of the installation the TV shows only the boot
+  logo** for about 15 minutes (Desktop image; about 5 for the server image),
+  with no progress. Don't unplug the box then: see
+  [docs/INSTALL.md](docs/INSTALL.md#step-4-wait). Progress on the TV is planned
+  for beta4.
 - **MPEG-4 Part 2 (DivX, Xvid)** is decoded on the CPU.
 - **The login screen after logging out is a text screen** (tuigreet; a
   keyboard is needed to log in again). Automatic login at start-up and the

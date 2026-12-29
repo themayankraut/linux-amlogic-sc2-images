@@ -129,8 +129,8 @@ reusing one from a different slot or build.
 | Your Linux account | user name, password, optional SSH key from this PC | no |
 | Confirmation | shows the warning again; you type `I ACCEPT THE RISK` | - |
 | Stage 1 (Android) | copies Linux to the box, writes the inactive boot partition and `cache`, adds the Linux boot chain to the boot settings, verifies everything, restarts the box | **yes** |
-| Stage 2 (rescue system) | runs by itself: erases Android's user data and creates the Linux file system there, restarts | **yes** |
-| First start | unpacks Debian, creates your account, starts Linux | **yes** |
+| Stage 2 (rescue system) | runs by itself (under a minute): erases Android's user data and creates the Linux file system there, restarts | **yes** |
+| First start | unpacks Debian (about 15 minutes for the Desktop image, 5 for the server image; **the TV shows only the boot logo**), creates your account, starts Linux | **yes** |
 
 **If a check says FAIL:** stop. The message tells you why. Nothing has been changed.
 
@@ -140,8 +140,21 @@ stock Android.
 ## Step 4: wait
 
 After stage 1 the box restarts several times and installs Linux by itself; you don't have to do
-anything on the box. The TV may stay black or show scrolling text for a while. It takes 5-20
-minutes. **Don't unplug the box.**
+anything on the box. **Don't unplug the box, even if the TV shows only the boot logo for a long
+time.** This is what you will see:
+
+| Phase | Takes about | The TV shows |
+|---|---|---|
+| Stage 2 (rescue system) | under a minute | the boot logo (maybe briefly a text login of the rescue system: don't log in) |
+| First start: Debian is unpacked | **about 15 minutes** (Desktop image), **about 5 minutes** (server image) | **only the boot logo, with no text and no progress** |
+| Linux starts | 1-2 minutes | a text login (server image) or the desktop (Desktop image) |
+
+In total up to about 25 minutes. While it waits, the installer on the PC prints every minute what
+it sees and how long it has been waiting. It waits up to 45 minutes.
+
+If the box loses power during the installation, the installation does not finish: Android starts
+again, or every start ends in the rescue system. Nothing is broken; see
+[RECOVERY.md, case C](RECOVERY.md#c-the-installation-did-not-finish).
 
 The installer looks for the box on your network as `jmsc200a.local`. When Linux is up it prints
 `INSTALLATION COMPLETE` and how to log in. With the server image the TV then shows a text login
